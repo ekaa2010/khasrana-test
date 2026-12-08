@@ -424,10 +424,11 @@ html[data-app="a21"] #matchPanel.khx-native-result[data-rv6-mode="cpu"] #matchEx
    original profile frame. Wallet is a sibling action, not an invalid nested button. */
 html[data-app="a21"] #startHome .home-profile{overflow:hidden;box-sizing:border-box;}
 html[data-app="a21"] #startHome .home-profile .home-av{position:absolute;top:8%;right:1.8%;height:84%;width:auto;aspect-ratio:1;margin:0;box-sizing:border-box;}
-html[data-app="a21"] #startHome .home-profile .home-pinfo{position:absolute;left:38.2%;right:23%;top:6%;height:88%;width:auto;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:minmax(0,1fr) minmax(0,1fr) 23%;grid-template-areas:"name name" "title level" "progress progress";gap:1px;align-items:center;justify-items:center;overflow:hidden;}
+html[data-app="a21"] #startHome .home-profile .home-pinfo{position:absolute;left:38.2%;right:23%;top:6%;height:88%;width:auto;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.55fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr) 23%;grid-template-areas:"name title" "level level" "progress progress";column-gap:3px;row-gap:1px;align-items:center;justify-items:center;overflow:hidden;}
 html[data-app="a21"] #startHome .home-profile #homeName{position:static;grid-area:name;width:100%;min-width:0;max-width:100%;font-size:min(3.35cqw,1.65dvh);line-height:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 html[data-app="a21"] #startHome .home-profile #homeTitle{position:static;grid-area:title;min-width:0;width:100%;max-width:100%;border:0;padding:0;font-size:min(2.15cqw,1.15dvh);line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 html[data-app="a21"] #startHome .home-profile #homeTitle[hidden]{display:none;}
+html[data-app="a21"] #startHome .home-profile .home-pinfo:has(#homeTitle[hidden]) #homeName{grid-column:1/-1;}
 html[data-app="a21"] #startHome .home-profile #homeLevel{position:static;grid-area:level;min-width:0;width:auto;height:auto;min-height:0;gap:2px;line-height:1;font-size:min(2.65cqw,1.3dvh);}
 html[data-app="a21"] #startHome .home-profile #homeLevel::before{font-size:inherit;line-height:1;}
 html[data-app="a21"] #startHome .home-profile #homeTitle[hidden]+.home-level-row #homeLevel{grid-column:1/-1;}
