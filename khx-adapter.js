@@ -15,7 +15,7 @@
   var ui = {
     selectedEffect: 'dragon', quantity: 1, tournamentId: null,
     form: { name: '', size: 8, visibility: 'private', date: '', time: '' },
-    shopTab: 'effects', tourTab: 'official', historyTab: 'current', rankTab: 'weekly'
+    shopTab: 'effects', tourTab: 'official', historyTab: 'current', rankTab: 'weekly', bracketRound: 0, bracketGroup: 0
   };
   // Absolute asset base: khx.css consumes var(--bg) URLs relative to the
   // STYLESHEET (khx/src/), so a relative assetBase 404s every backdrop.
@@ -132,23 +132,28 @@
       else if (ui.historyTab === 'past') tourneys = (tnyHall || []).map(function (h, i) { return { id: 'hall-' + i, name: h.tournament, fee: 0, asset: 'royal/cup-prince', size: 0, joined: 0, status: 'انتهت · البطل: ' + h.name, when: '—', mine: false, kind: 'official', rawStatus: 'finished' }; });
       else tourneys = tourneysAll.filter(function (t) { return t.rawStatus === 'running' || t.rawStatus === 'drawn'; });
     }
-    var det = tnyDetail, parts = [], bracket = null, champ = null, runner = null;
+    var det = tnyDetail && tnyDetail._selectedId === ui.tournamentId ? tnyDetail : null, parts = [], tournamentRounds = [], champ = null, runner = null;
+    // Do not assign illustrative shop portraits to real tournament participants.
+    var ownUid = myUid();
+    function tournamentPerson(e) {
+      if (!e) return null;
+      if (ownUid && e.uid === ownUid) return { name: myName(), native: true, avatar: nativeAvatarKey() };
+      var id = e.avatarId || e.avatar;
+      var knownId = nativeAvatarCatalog().some(function (a) { return a.id === id; });
+      return { name: e.name || 'لاعب', nativeId: knownId ? id : null, initialOnly: !knownId };
+    }
     if (det) {
-      parts = (det.entrants || []).map(function (e, i) { return person(e.name, i); });
-      var byUid = {}; (det.entrants || []).forEach(function (e, i) { byUid[e.uid] = parts[i]; });
-      var rounds = det.rounds || [];
-      if (rounds.length) {
-        var left = [], right = [];
-        (rounds[0] || []).forEach(function (m, i) {
-          var pp = [m.a, m.b].filter(Boolean).map(function (u) { return byUid[u] || person(m.a === u ? m.aName : m.bName, i); });
-          (i % 2 === 0 ? left : right).push.apply(i % 2 === 0 ? left : right, pp);
+      var entrants = det.entrants || [], byUid = Object.create(null);
+      parts = entrants.map(tournamentPerson);
+      entrants.forEach(function (e, i) { byUid[e.uid] = parts[i]; });
+      tournamentRounds = (det.rounds || []).map(function (round) {
+        return (round || []).map(function (m) {
+          return { a: m.a ? byUid[m.a] || tournamentPerson({uid:m.a,name:m.aName}) : null,
+                   b: m.b ? byUid[m.b] || tournamentPerson({uid:m.b,name:m.bName}) : null };
         });
-        var lastM = (rounds[rounds.length - 1] || [])[0];
-        var fin = lastM ? [lastM.a, lastM.b].filter(Boolean).map(function (u) { return byUid[u] || person(lastM.a === u ? lastM.aName : lastM.bName, 0); }) : [];
-        bracket = { left: left, right: right, semiLeft: fin.slice(0, 1), semiRight: fin.slice(1), finalists: fin };
-      }
-      if (det.champion) champ = person(det.champion.name, 0);
-      if (det.runnerUp) runner = person(det.runnerUp.name, 1);
+      });
+      if (det.champion) champ = byUid[det.champion.uid] || tournamentPerson(det.champion);
+      if (det.runnerUp) runner = byUid[det.runnerUp.uid] || tournamentPerson(det.runnerUp);
     }
     var lb = lbRows.map(function (x, i) { return { name: x.username || x.name, avatar: 'avatars/avatar-' + AVATARS[i % AVATARS.length][0], rank: i + 1, points: x.points }; });
     var myRank = 0; lbRows.forEach(function (x, i) { if ((x.user_id || x.uid) === myUid()) myRank = i + 1; });
@@ -168,7 +173,7 @@
       royalAvatarCatalog: AVATARS.map(function (a) { return { id: a[0], name: a[1], avatar: 'avatars/avatar-' + a[0] }; }),
       tourneys: tourneys, tournamentId: ui.tournamentId,
       shopTab: ui.shopTab, inventoryTab: ui.inventoryTab, memberTab: ui.memberTab, tourTab: ui.tourTab, historyTab: ui.historyTab, rankTab: ui.rankTab,
-      participants: parts, bracket: bracket,
+      participants: parts, tournamentRounds: tournamentRounds, bracketRound: ui.bracketRound, bracketGroup: ui.bracketGroup,
       tournament: det ? { name: det.name, size: det.size, private: det.kind === 'custom', when: '—', fee: det.entryFee || 0, code: det.code || '' } : undefined,
       champion: champ, runnerUp: runner, third: null,
       league: Object.keys(CAT.royal).map(function (k) { var t = CAT.royal[k]; return { name: t.name, fee: Number(k), asset: t.art, require: t.played ? t.played + ' مباريات أونلاين' : t.wins + ' انتصارات' }; }),
@@ -224,7 +229,7 @@
   }
   function refreshDetail() {
     if (!ui.tournamentId) return Promise.resolve();
-    var id=ui.tournamentId,key=sessionKey();return tny('detail', { id: id }).then(function (r) { if (id===ui.tournamentId&&key===sessionKey()) tnyDetail=r.ok?r.tournament:null; });
+    var id=ui.tournamentId,key=sessionKey();return tny('detail', { id: id }).then(function (r) { if (id===ui.tournamentId&&key===sessionKey()) tnyDetail=r.ok&&r.tournament?Object.assign({},r.tournament,{_selectedId:id}):null; });
   }
   function setSt(patch) { if (view) { builtForRoute = view._route || 'store'; view.setState(Object.assign(buildState(view._route || 'store'), patch || {})); } }
   function refreshView(route, notice) {
@@ -267,8 +272,9 @@
       var currentRoute = view._route || st.route;
       if (currentRoute === 'tournament-overview' && !ui.tournamentId) {
         var selected = tnyList.find(function(t){return t.kind === 'prince';}) || tnyList[0];
-        if (selected) {ui.tournamentId=selected.id; refreshDetail().then(function(){if(view&&ticket===openTicket&&view._route==='tournament-overview')setSt({});});}
+        if (selected) {ui.tournamentId=selected.id;}
       }
+      if (currentRoute.indexOf('tournament-')===0 && ui.tournamentId) refreshDetail().then(function(){if(view&&ticket===openTicket&&view._route.indexOf('tournament-')===0)setSt({});});
       setSt({ notice: !session() ? st.notice : !r.ok ? errText(r.error) : '' });
     });
   }
@@ -430,7 +436,8 @@
       case 'tour-tab': ui.tourTab = value; setSt({ tourTab: value }); return;
       case 'rank-tab': ui.rankTab = value; setSt({ rankTab: value }); return;
       case 'history-tab': ui.historyTab = value; setSt({ historyTab: value }); return;
-      case 'bracket-round': setSt({ bracketRound: Number(value) || 1 }); return;
+      case 'bracket-round': ui.bracketRound = Math.max(0, Number(value) || 0); ui.bracketGroup = 0; setSt({}); return;
+      case 'bracket-group': ui.bracketGroup = Math.max(0, Number(value) || 0); setSt({}); return;
       case 'qty': ui.quantity = Number(value) || 1; setSt({ quantity: ui.quantity, purchaseQuote: quoteFor(ui.selectedEffect, ui.quantity) }); return;
       case 'product': case 'effect-preview':
         ui.selectedEffect = value; ui.quantity = 1;
@@ -490,7 +497,7 @@
           else { ui.royalQueued = true; setSt({ notice: 'بندور على خصم في نفس المستوى…' }); pollRoyal(); }
         });
       }); return;
-      case 'tour': ui.tournamentId = value; refreshDetail().then(function () { if (view) view.navigate('tournament-detail'); setSt({ tournamentId: value }); }); return;
+      case 'tour': ui.tournamentId = value; ui.bracketRound = 0; ui.bracketGroup = 0; refreshDetail().then(function () { if (view) view.navigate('tournament-detail'); setSt({ tournamentId: value }); }); return;
       case 'join':
         if (route === 'tournament-detail') { if (view) view.navigate('tournament-join-confirm'); return; }
         guard(function (done) {

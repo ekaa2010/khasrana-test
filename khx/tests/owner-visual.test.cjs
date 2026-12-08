@@ -7,7 +7,7 @@ test('all original 40 routes render with live-shaped state',()=>{assert.equal(Ob
 test('wallet: server number, exact cleaned art, no mock 195',()=>{const h=render('wallet');assert.match(h,/approved-v146\/wallet-balance\.webp/);assert.match(h,/>245<\/b>/);assert.ok(!h.includes('>195<'));assert.match(h,/مكافأة التعليم/);});
 test('store: same original four graphic cards and actual product price',()=>{const h=render('store');for(const e of ['dragon','bomb','punch','wave'])assert.match(h,new RegExp('skin-'+e));assert.match(h,/aria-label="25 كوينز">25/);});
 test('missions: only actual rows / actual progress and reward',()=>{const h=render('missions');assert.match(h,/1 \/ 3/);assert.match(h,/30 كوينز/);assert.match(h,/150 كوينز/);assert.equal((h.match(/class="mission-row owner-mission/g)||[]).length,3);const empty=render('missions',{...live,missions:[]});assert.equal((empty.match(/class="mission-row owner-mission/g)||[]).length,0);});
-test('bracket: no mock participants, eight slots, true cup',()=>{let h=render('tournament-overview');assert.equal((h.match(/class="overview-slot /g)||[]).length,8);assert.ok(!h.includes('محمود'));assert.match(h,/في الانتظار/);assert.match(h,/كأس الأمير/);h=render('tournament-overview',{...live,participants:[{name:'لاعب حقيقي & صديق',avatar:'avatars/avatar-fez'}]});assert.match(h,/لاعب حقيقي &amp; صديق/);});
+test('bracket: no mock participants, eight slots, true cup',()=>{let h=render('tournament-overview');assert.equal((h.match(/class="tourney-slot /g)||[]).length,8);assert.ok(!h.includes('محمود'));assert.match(h,/المقاعد قبل القرعة/);assert.match(h,/royal\/cup-prince\.webp/);h=render('tournament-overview',{...live,participants:[{name:'لاعب حقيقي & صديق',avatar:'avatars/avatar-fez'}]});assert.match(h,/لاعب حقيقي &amp; صديق/);});
 test('root back closes extension; internal back retains prior screen',()=>{let events=[];const host={innerHTML:'',addEventListener(){},removeEventListener(){}};let v=K.mount(host,{state:{...live,route:'wallet'},onAction:a=>events.push(a.action)});v.dispatch('back');assert.deepEqual(events,['exit']);v.destroy();events=[];v=K.mount(host,{state:{...live,route:'store'},onAction:a=>events.push(a.action)});v.navigate('effect-detail');v.dispatch('back');assert.equal(v.getState().route,'store');assert.deepEqual(events,[]);v.dispatch('back');assert.deepEqual(events,['exit']);v.destroy();});
 test('root home from any extension uses native exit',()=>{let event;const host={innerHTML:'',addEventListener(){},removeEventListener(){}};let v=K.mount(host,{state:{...live,route:'tournament-overview'},onAction:a=>event=a});v.navigate('home-additions');assert.equal(event.action,'exit');assert.equal(v.getState().route,'tournament-overview');v.destroy();});
 test('new reference assets all present and are WebP',()=>{const root=path.join(__dirname,'../assets/approved-v146');for(const file of fs.readdirSync(root)){let b=fs.readFileSync(path.join(root,file));assert.equal(b.toString('ascii',0,4),'RIFF');assert.equal(b.toString('ascii',8,12),'WEBP');}for(const a of assets)if(a.startsWith('approved-v146/'))assert.ok(fs.existsSync(path.join(__dirname,'../assets',a+'.webp')),a);let css=fs.readFileSync(path.join(__dirname,'../src/khx.css'),'utf8');for(const m of css.matchAll(/\.\.\/assets\/approved-v146\/([\w-]+\.webp)/g))assert.ok(fs.existsSync(path.join(root,m[1])),m[1]);});
@@ -38,4 +38,18 @@ test('wallet button is a sibling of the profile and reads exact balance; profile
    assert.ok(x+cw<left+width*.382);
  }
 });
-console.log(`${pass}/12 PASS`);
+test('tournament tree uses actual identity, stable stage tabs and split groups',()=>{
+ const me={name:'راشد',native:true,avatar:'native:moalem'};
+ const other={name:'لاعب حقيقي',initialOnly:true};
+ const st={...live,player:me,participants:[me,other],drawn:false,tournamentRounds:[]};
+ for(const route of ['tournament-overview','tournament-list','tournament-bracket','tournament-create']) {
+  const h=render(route,st);assert.match(h,/class="tourney-head"/);assert.match(h,/class="tourney-wallet"/);assert.match(h,/>245<\/b>/);assert.match(h,/actual-profile-avatar/);
+  assert.doesNotMatch(h,/owner-tools|locked\/bracket-cup|approved-v146\/tournament-bracket/);
+ }
+ const h=render('tournament-bracket',st);assert.match(h,/لاعب حقيقي/);assert.match(h,/participant-initial/);assert.match(h,/شجرة البطولة/);assert.ok(!h.includes('locked/tournament-bracket.webp'));
+ const drawn=render('tournament-bracket',{...st,drawn:true,bracketRound:2,tournamentRounds:[[],[],[{a:me,b:other}]]});
+ assert.equal((drawn.match(/class="tourney-slot /g)||[]).length,2);assert.match(drawn,/aria-selected="true" data-action="bracket-round" data-value="2"/);assert.match(drawn,/راشد/);assert.match(drawn,/لاعب حقيقي/);
+ const big=render('tournament-bracket',{...st,participants:Array.from({length:16},(_,i)=>({name:'لاعب '+(i+1),initialOnly:true})),tourneys:[{...st.tourneys[0],size:16}],bracketGroup:1});
+ assert.equal((big.match(/class="tourney-slot /g)||[]).length,8);assert.match(big,/مجموعة 2 \/ 2/);assert.match(big,/لاعب 16/);assert.doesNotMatch(big,/>لاعب 1<\//);
+});
+console.log(`${pass}/13 PASS`);
