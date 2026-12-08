@@ -84,7 +84,7 @@
     var r = raw || { coins: 0, xp: 0, wins: 0, played: 0, level: 1, inventory: {}, owned: [], ledger: [], dailyClaimed: false, missionsRaw: null, plan: null };
     var missions = MISSIONS.map(function (m) {
       var p = (r.missionsRaw || {})[m[0]] || {};
-      return { name: m[1], done: p.progress || 0, total: p.target || 1, reward: p.prize || 0, claimed: !!p.claimed };
+      return { name: m[1], done: p.progress || 0, total: p.target || 1, reward: p.prize || 0, claimed: !!p.claimed, period: m[0].indexOf('weekly_') === 0 ? 'weekly' : 'daily' };
     });
     var tourneysAll = tnyList.map(function (t) {
       var cup = t.kind === 'custom' ? 'prince' : (t.kind === 'free' ? 'daily' : t.kind);
@@ -134,7 +134,7 @@
       ownedLooks: r.owned,
       avatarCatalog: AVATARS.map(function (a) { return { id: a[0], name: a[1], avatar: 'avatars/avatar-' + a[0] }; }),
       tourneys: tourneys, tournamentId: ui.tournamentId,
-      shopTab: ui.shopTab, tourTab: ui.tourTab, historyTab: ui.historyTab, rankTab: ui.rankTab,
+      shopTab: ui.shopTab, inventoryTab: ui.inventoryTab, memberTab: ui.memberTab, tourTab: ui.tourTab, historyTab: ui.historyTab, rankTab: ui.rankTab,
       participants: parts, bracket: bracket,
       tournament: det ? { name: det.name, size: det.size, private: det.kind === 'custom', when: '—', fee: det.entryFee || 0, code: det.code || '' } : undefined,
       champion: champ, runnerUp: runner, third: null,
@@ -151,7 +151,7 @@
         { asset: 'prince/official-crown', name: '100 مباراة أونلاين', done: Math.min(100, r.played), total: 100 },
         { asset: 'props/mission-scroll', name: 'العب أول ماتش أونلاين', done: Math.min(1, r.played), total: 1 }
       ],
-      game: { target: 100, playerLoss: 0, opponentLoss: 0, playerCards: 0, opponentCards: 0, penalty: 10 },
+      game: {},
       shopEnabled: true, billingEnabled: false, royalEnabled: true,
       dailyEnabled: true, drawEnabled: true, tournamentEnabled: true,
       notice: ''
@@ -190,7 +190,7 @@
     var h = $('#khxHost');
     if (!h) {
       h = document.createElement('div'); h.id = 'khxHost';
-      h.style.cssText = 'position:fixed;inset:0;z-index:99990;background:#17100b;display:none';
+      h.style.cssText = 'position:fixed;inset:0;margin-inline:auto;width:100%;max-width:480px;z-index:99990;background:#17100b;display:none';
       document.body.appendChild(h);
     }
     return h;
@@ -214,22 +214,66 @@
     });
   }
   function closeExt() { if (ui.royalQueued) { ui.royalQueued = false; clearTimeout(royalPoll); tny('royal_cancel'); } if (view) { view.destroy(); view = null; } var h = $('#khxHost'); if (h) h.style.display = 'none'; }
+  // Anchor scenes to the real existing table, without replacing seats or cards.
+  var sceneTimer = null;
   function sceneHost() {
     var h = $('#khxScene');
-    if (!h) {
-      h = document.createElement('div'); h.id = 'khxScene';
-      h.style.cssText = 'position:fixed;inset:0;z-index:99980;display:none;background:rgba(10,5,2,.45)';
-      document.body.appendChild(h);
-    }
+    if (!h) { h = document.createElement('div'); h.id = 'khxScene'; document.body.appendChild(h); }
+    h.style.cssText = 'position:fixed;z-index:99980;display:none;background:transparent;overflow:hidden';
     return h;
   }
-  function showScene(route, ms) {
-    var h = sceneHost(); h.style.display = 'block';
-    var st = buildState(route);
-    sceneView = window.KHVisual.mount(h, { state: st, assetBase: ASSET_BASE, onAction: function (a) { if (a.action === 'exit') hideScene(); } });
-    if (ms) setTimeout(hideScene, ms);
+  function fitScene(h) {
+    var table = $('#stage .table3d'), r = table && table.getBoundingClientRect();
+    if (r && r.width > 0 && r.height > 0) {
+      h.style.left = r.left + 'px'; h.style.top = r.top + 'px';
+      h.style.width = r.width + 'px'; h.style.height = r.height + 'px';
+    } else {
+      h.style.left = '50%'; h.style.top = '12%'; h.style.width = 'min(94vw,440px)';
+      h.style.height = '76%'; h.style.marginLeft = 'max(-47vw,-220px)';
+    }
   }
-  function hideScene() { if (sceneView) { sceneView.destroy(); sceneView = null; } var h = $('#khxScene'); if (h) h.style.display = 'none'; }
+  function showScene(route, ms, patch) {
+    hideScene();
+    var h = sceneHost(); fitScene(h); h.style.display = 'block';
+    var st = Object.assign(buildState(route), patch || {});
+    // No invented scores/reward values in production. A caller may supply
+    // the canonical engine's real result payload when explicitly available.
+    if (!patch || !patch.game) st.game = {};
+    sceneView = window.KHVisual.mount(h, { state: st, assetBase: ASSET_BASE, onAction: function (a) {
+      if (a.action === 'scene-replay' || a.action === 'scene-home') {
+        var id = a.action === 'scene-replay' ? '#matchAgainBtn' : '#matchExitBtn';
+        var nativeButton = $(id); hideScene();
+        if (nativeButton && !nativeButton.disabled && nativeButton.getClientRects().length) nativeButton.click();
+        return;
+      }
+      if (a.action === 'scene-results') { hideScene(); openExt('tournament-champion'); return; }
+      if (a.action === 'exit' || a.action === 'scene-next' || a.action === 'tutorial-next') hideScene();
+    } });
+    if (ms) sceneTimer = setTimeout(hideScene, ms);
+  }
+  function hideScene() {
+    clearTimeout(sceneTimer); sceneTimer = null;
+    if (sceneView) { sceneView.destroy(); sceneView = null; }
+    var h = $('#khxScene'); if (h) h.style.display = 'none';
+  }
+  window.addEventListener('resize', function () { var h = $('#khxScene'); if (h && h.style.display === 'block') fitScene(h); });
+  // Re-skin the original match result in place; server/engine retain all totals,
+  // tie semantics, rematch consent, reward validation and native buttons.
+  function decorateNativeResult(winnerSeatPos) {
+    var panel = $('#matchPanel'), title = $('#matchPanelTitle');
+    if (!panel || !title) return;
+    var existing = panel.querySelector('.khx-native-illustration');
+    if (existing) existing.remove();
+    panel.classList.remove('khx-native-result'); title.classList.remove('khx-native-hide-title');
+    if (!winnerSeatPos) return; // tie or unknown: preserve original native result.
+    var route = winnerSeatPos === 'me' ? 'match-win' : 'match-defeat';
+    var image = document.createElement('img'); image.className = 'khx-native-illustration';
+    image.alt = route === 'match-win' ? 'كسبت الماتش!' : 'الماتش خلص';
+    image.onload = function () { if (!image.isConnected) return; panel.classList.add('khx-native-result'); title.classList.add('khx-native-hide-title'); };
+    image.onerror = function () { image.remove(); };
+    panel.insertBefore(image, title);
+    image.src = ASSET_BASE + 'locked/' + route + '.webp';
+  }
 
   /* ---------- actions ---------- */
   function guard(fn) { if (busy) return; busy = true; fn(function () { busy = false; }); }
@@ -244,8 +288,8 @@
         ui.shopTab = 'effects';
         if (value !== 'effects' && view) view.navigate(value);
         setSt({ shopTab: 'effects' }); return;
-      case 'inventory-tab': setSt({ inventoryTab: value }); return;
-      case 'member-tab': setSt({ memberTab: value }); return;
+      case 'inventory-tab': ui.inventoryTab = value; setSt({ inventoryTab: value }); return;
+      case 'member-tab': ui.memberTab = value; setSt({ memberTab: value }); return;
       case 'tour-tab': ui.tourTab = value; setSt({ tourTab: value }); return;
       case 'rank-tab': ui.rankTab = value; setSt({ rankTab: value }); return;
       case 'history-tab': ui.historyTab = value; setSt({ historyTab: value }); return;
@@ -397,24 +441,35 @@
     mountChip();
     if (raw) {
       if (lastLevel == null) { lastLevel = raw.level; return; }
-      if (raw.level > lastLevel) { lastLevel = raw.level; showScene('level-up', 2600); }
+      if (raw.level > lastLevel) { if ($('#matchPanel.show')) return; lastLevel = raw.level; showScene('level-up', 3200); }
     }
   }, 4000);
   var _showEnd = window.showMatchEnd;
   if (typeof _showEnd === 'function') {
-    window.showMatchEnd = function () {
+    window.showMatchEnd = function (title, html, winnerSeatPos) {
+      hideScene();
       var r = _showEnd.apply(this, arguments);
-      try {
-        var totals = window.lastTotals || null;
-        var mySeat = (window.me && typeof me.seat === 'number') ? me.seat : 0;
-        if (Array.isArray(totals) && totals.length) {
-          var min = Math.min.apply(null, totals);
-          var win = totals[mySeat] === min && totals.filter(function (x) { return x === min; }).length === 1;
-          setTimeout(function () { showScene(win ? 'match-win' : 'match-defeat'); }, 600);
-        }
-      } catch (e) {}
+      try { decorateNativeResult(winnerSeatPos); } catch (e) { console.warn('KHX result visual:', e); }
       refreshAll();
       return r;
+    };
+  }
+  var _showModal = window.showModal;
+  if (typeof _showModal === 'function') {
+    window.showModal = function (title, html, btnText, matchOver, winnerSeatPos) {
+      var result = _showModal.apply(this, arguments);
+      if (matchOver) return result;
+      var t = $('#modalTitle'), frame = t && t.parentElement;
+      if (!frame || !t) return result;
+      var old = frame.querySelector('.khx-round-illustration'); if (old) old.remove();
+      frame.classList.remove('khx-native-round');
+      if (String(title).indexOf('نهاية الجولة') !== -1) {
+        var img = document.createElement('img'); img.className = 'khx-round-illustration'; img.alt = 'نهاية الجولة';
+        img.onload = function () { if (!img.isConnected) return; frame.classList.add('khx-native-round'); };
+        img.onerror = function () { img.remove(); };
+        frame.insertBefore(img, t); img.src = ASSET_BASE + 'locked/round-result.webp';
+      }
+      return result;
     };
   }
   var _start = window.startMatch;
@@ -428,3 +483,4 @@
   window.KHX = { open: openExt, close: closeExt, refresh: refreshAll, scene: showScene, _view: function () { return view; },
     _go: function (id, route) { ui.tournamentId = id; return refreshDetail().then(function () { if (view) { view.navigate(route); setSt({ tournamentId: id }); } }); } };
 })();
+
