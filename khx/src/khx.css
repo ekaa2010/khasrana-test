@@ -661,3 +661,253 @@ html[data-app="a21"] #tourneyOverlay #khCoinChip{display:none!important}
 .kh-classic-frame{position:absolute;inset:0;width:100%;height:100%;border:0;z-index:5}
 #plFxGrid .kh-paid-effect[data-edition="classic"]{border-style:dashed}
 #plFxGrid .kh-fx-quantity{white-space:normal;font-size:10px}
+
+/* V154 — unified theme paint. The native game and the KHX extension share
+   one semantic palette; cafe is deliberately outside every selector below.
+   Never tint product art, card faces, avatars, or independently chosen felt. */
+html[data-skin="a22"],.khx[data-theme="rose-cafe"]{
+  --v154-panel:linear-gradient(155deg,#78283e,#421522 75%);
+  --v154-secondary:linear-gradient(155deg,#5f1f38,#35121f);
+  --v154-primary:linear-gradient(#eb7996,#c43e67 48%,#8b1a40);
+  --v154-highlight:linear-gradient(#a94569,#66223e);
+  --v154-ink:#fff5e8;--v154-text:#fff2e4;--v154-muted:#eed4d6;
+  --v154-rim:#efc5a1;--v154-track:#32101e;--v154-soft:#efc5a14d;
+  --v154-accent:#f9d89c;--v154-cover:linear-gradient(180deg,#32101e08,#32101e90);
+  --v154-felt:radial-gradient(ellipse,#a44067,#591d38 75%);
+}
+html[data-skin="a23"],.khx[data-theme="carnival"]{
+  --v154-panel:linear-gradient(155deg,#106879,#073647 75%);
+  --v154-secondary:linear-gradient(155deg,#883cbe,#472271);
+  --v154-primary:linear-gradient(#ffe69a,#ffc845 48%,#e3a11e);
+  --v154-highlight:linear-gradient(#197e94,#104455);
+  --v154-ink:#152d39;--v154-text:#fff5d7;--v154-muted:#d9eff5;
+  --v154-rim:#ffda67;--v154-track:#102c45;--v154-soft:#ffda674d;
+  --v154-accent:#ffe6a4;--v154-cover:linear-gradient(180deg,#073b4a08,#073b4a90);
+  --v154-felt:radial-gradient(ellipse,#5464b2,#27295e 75%);
+}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]){
+  --cream:var(--v154-text);--muted:var(--v154-muted);--gold:var(--v154-rim);
+  --gold-hi:var(--v154-accent);--line:var(--v154-rim);
+  background-color:var(--v154-track);color:var(--v154-text);
+}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"])[data-overlay="true"]{background-color:transparent}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) :is(.body:not(.approved-body),.tourney-body){background:var(--v154-cover)}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) :is(.head,.themed-top,.tourney-head,.store-account-strip,.themed-hero,.owner-nav,.tourney-account){
+  background:var(--v154-panel);border-color:var(--v154-rim);color:var(--v154-text)
+}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) :is(.head .back,.themed-top .back,.tourney-head-button){
+  appearance:none;display:grid;place-items:center;flex:none;
+  width:clamp(40px,11cqw,52px);height:clamp(40px,11cqw,52px);min-width:0;
+  padding:0;border:1.5px solid var(--v154-rim);border-radius:50%;
+  background:var(--v154-secondary);color:var(--v154-text);
+  font-size:clamp(22px,5.5cqw,28px);font-weight:800;line-height:1;
+  box-shadow:inset 0 1px 0 #ffffff24;touch-action:manipulation
+}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) :is(.themed-top,.tourney-head){
+  grid-template-columns:auto minmax(0,1fr) auto;gap:2cqw
+}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) :is(.head,.tourney-head,.themed-top) button:active{filter:brightness(1.12)}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) .owner-nav{
+  box-sizing:border-box;min-height:64px;height:auto;aspect-ratio:auto;
+  grid-template-columns:repeat(3,minmax(0,1fr));gap:1.6cqw;
+  padding:1.6cqw 2.6cqw max(1.6cqw,env(safe-area-inset-bottom));
+  flex:0 0 auto;
+}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) .owner-nav button{
+  min-height:clamp(60px,17cqw,84px);border:1px solid var(--v154-rim);
+  border-radius:3cqw;background:var(--v154-secondary);color:var(--v154-text);
+  display:flex;align-items:center;justify-content:center;gap:4px;
+  font-size:clamp(10px,3.5cqw,15px);font-weight:800;box-shadow:none
+}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) .owner-nav button::before{content:none}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) .owner-nav svg{width:clamp(22px,6cqw,30px);height:clamp(22px,6cqw,30px)}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) .owner-nav button[aria-current="page"]{
+  background:var(--v154-highlight);color:var(--v154-accent);box-shadow:inset 0 0 0 1px var(--v154-rim)
+}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) :is(.walletpill,.tourney-wallet,.balance,.wallet-balance,.qty,.tag,.tag.ok,.tag.lock,.tourney-slot .participant-initial){
+  background:var(--v154-secondary);border-color:var(--v154-rim);color:var(--v154-text)
+}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) :is(.panel,.panel.green,.item,.store-grid .item,.listrow,.wallet-ledger .listrow,.stat,.green:not(button),.modal,.result-card,.result-rewards,.result-score,.tutorial-note,.notice,.toast,.menu-link,.tourney-slot.match-winner,.tourney-progress){
+  background:var(--v154-panel);border-color:var(--v154-rim);color:var(--v154-text);
+  box-shadow:inset 0 1px 0 #ffffff24,0 3px 7px #0004
+}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) :is(.notice,.toast){background:var(--v154-secondary);border-color:var(--v154-rim);color:var(--v154-muted)}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) :is(.btn,.btn.gold,.store-grid .btn.gold,.home .tourney,.daily-button){
+  background:var(--v154-primary);border-color:var(--v154-rim);color:var(--v154-ink);
+  box-shadow:inset 0 1px 0 #ffffff50,0 2px 5px #0005;text-shadow:none
+}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) :is(.btn.green,.btn.secondary,.tabs button,.tourney-selector){
+  background:var(--v154-secondary);border-color:var(--v154-rim);color:var(--v154-text);
+  box-shadow:inset 0 1px 0 #ffffff20,0 2px 5px #0004;text-shadow:none
+}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) .tabs button[aria-selected="true"]{
+  background:var(--v154-primary);color:var(--v154-ink);border-color:var(--v154-rim)
+}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) .locked-tabs .btn{
+  background:var(--v154-secondary);color:var(--v154-text);min-height:42px;
+  font-size:clamp(10px,3.6cqw,15px);padding:5px 2px;overflow-wrap:anywhere
+}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) .locked-tabs .btn[aria-selected="true"]{
+  background:var(--v154-primary);color:var(--v154-ink)
+}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) :is(.progress,.mission-progress .progress,.owner-xp .progress){
+  background:var(--v154-track);border-color:var(--v154-rim)
+}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) :is(.progress i,.mission-progress .progress i){background:var(--v154-primary);box-shadow:inset 0 1px #ffffff40}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) :is(.page-title,.section,.subline,.price,.item .name,.metric b,.winner-text,.result-message,.result-score b,.result-rewards>div,.result-rewards small,.mission-prize,.mission-daily small,.mission-progress>span,.wallet-ledger .listrow strong){
+  color:var(--v154-text);text-shadow:none
+}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) :is(.page-title,.section)::before,
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) :is(.page-title,.section)::after{background:linear-gradient(90deg,transparent,var(--v154-rim))}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) :is(.form-field input,.form-field select,.result-score b){
+  background:var(--v154-secondary);border-color:var(--v154-rim);color:var(--v154-text)
+}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) .tourney-slot.match-winner{
+  background:var(--v154-highlight);box-shadow:inset 0 0 0 1px var(--v154-rim)
+}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) .owner-mission.themed-mission{
+  display:grid;grid-template-columns:minmax(34px,18%) minmax(0,1fr) minmax(43px,22%);
+  grid-template-rows:auto;direction:ltr;align-items:center;gap:2cqw;
+  width:94%;height:auto;aspect-ratio:auto;min-height:80px;
+  padding:2.4cqw;margin:0 auto 2.6cqw;background:var(--v154-panel);
+  border:1px solid var(--v154-rim);border-radius:3.6cqw;box-shadow:inset 0 1px #ffffff20
+}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) .themed-mission .mission-icon{grid-column:1;grid-row:1;max-height:65px;padding:2px}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) .themed-mission .mission-copy{
+  position:static;inset:auto;width:100%;height:auto;padding:0;min-width:0;gap:5px
+}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) .themed-mission .mission-copy b{
+  white-space:normal;overflow-wrap:anywhere;max-height:none;text-overflow:clip;font-size:clamp(12px,3.7cqw,16px)
+}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) .themed-mission .mission-prize{
+  position:static;inset:auto;width:auto;height:auto;grid-column:3;grid-row:1;
+  display:flex;flex-direction:column;gap:2px;margin:0;font-size:clamp(14px,4.5cqw,20px)
+}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) .themed-mission .mission-prize .ico{width:24px;height:24px}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) .themed-mission .mission-claimed{
+  background:var(--v154-highlight);border:1px solid var(--v154-rim);color:var(--v154-text);padding:4px
+}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) .themed-daily{
+  background:var(--v154-panel);color:var(--v154-text);border-color:var(--v154-rim);direction:rtl;text-align:center
+}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) .themed-daily .daily-button.claimed{
+  background:var(--v154-highlight);color:var(--v154-text);opacity:1
+}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) .themed-daily .daily-gift{width:clamp(40px,16cqw,70px);height:auto;margin:auto}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) .game:not(.scene-host){background:var(--v154-track)}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) .game .table{background:var(--v154-felt);border-color:var(--v154-rim);box-shadow:inset 0 0 8px var(--v154-soft)}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) .scene-host{background:transparent}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) .themed-result-art{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center
+}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) .themed-result-art img{height:clamp(85px,22dvh,190px);width:100%;object-fit:contain}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) .themed-result-art h2{font-size:clamp(18px,5cqw,24px);margin:4px 0;color:var(--v154-text)}
+/* The native home tile used a green bitmap under the DOM text. Use its real
+   icon and text instead, only for non-cafe designs; keep its original slot. */
+html[data-app="a21"]:is([data-skin="a22"],[data-skin="a23"]) #startHome #khDailyMission{
+  background:var(--v154-panel);border:1.5px solid var(--v154-rim);border-radius:3.5cqw;
+  box-shadow:inset 0 1px #ffffff28,0 3px 6px #0005;
+  display:flex;align-items:center;justify-content:space-between;direction:ltr;
+  gap:2.3cqw;padding:1.1cqw 3cqw;color:var(--v154-text)
+}
+html[data-app="a21"]:is([data-skin="a22"],[data-skin="a23"]) #startHome #khDailyMission :is(img,b,.mission-chevron){opacity:1}
+html[data-app="a21"]:is([data-skin="a22"],[data-skin="a23"]) #startHome #khDailyMission img{width:12%;height:82%;object-fit:contain;flex:none}
+html[data-app="a21"]:is([data-skin="a22"],[data-skin="a23"]) #startHome #khDailyMission .mission-text{
+  position:static;inset:auto;height:auto;flex:1;min-width:0;direction:rtl;text-align:right
+}
+html[data-app="a21"]:is([data-skin="a22"],[data-skin="a23"]) #startHome #khDailyMission b{font-size:clamp(12px,4cqw,18px);line-height:1.2}
+html[data-app="a21"]:is([data-skin="a22"],[data-skin="a23"]) #startHome #khDailyMission small{
+  position:static;inset:auto;color:var(--v154-muted);font-size:clamp(10px,3.2cqw,14px);margin:2px 0 0;line-height:1.15
+}
+html[data-app="a21"]:is([data-skin="a22"],[data-skin="a23"]) #startHome #khDailyMission .mission-chevron{color:var(--v154-accent);font-size:clamp(22px,7cqw,32px);transform:rotate(180deg)}
+/* Native result, including undecorated ties and online rematch consent. */
+html[data-app="a21"]:is([data-skin="a22"],[data-skin="a23"]) :is(#matchPanel,#overlay .modal){
+  background:var(--v154-panel)!important;border-color:var(--v154-rim)!important;color:var(--v154-text)!important;
+  box-shadow:inset 0 0 0 2px var(--v154-soft),0 5px 15px #0009!important
+}
+html[data-app="a21"]:is([data-skin="a22"],[data-skin="a23"]) #matchPanel :is(.mp-score-card,.mp-level,.mp-rematch,.khx-result-avatar){
+  background:var(--v154-secondary)!important;border-color:var(--v154-rim)!important;color:var(--v154-text)!important
+}
+html[data-app="a21"]:is([data-skin="a22"],[data-skin="a23"]) #matchPanel :is(.mp-score-card.best,.winner-line){
+  background:var(--v154-highlight)!important;border-color:var(--v154-rim)!important;color:var(--v154-text)!important
+}
+html[data-app="a21"]:is([data-skin="a22"],[data-skin="a23"]) :is(#matchPanel,#overlay .modal) :is(.mp-score-value,.mp-score-name,.mp-detail summary,.khx-native-message,.mp-level-sub,th,td){
+  color:var(--v154-text)!important;border-color:var(--v154-soft)!important
+}
+html[data-app="a21"]:is([data-skin="a22"],[data-skin="a23"]) :is(#matchPanel,#overlay .modal) tr:last-child td{background:var(--v154-secondary)!important}
+html[data-app="a21"]:is([data-skin="a22"],[data-skin="a23"]) #matchPanel .mp-score-badge{background:var(--v154-primary)!important;color:var(--v154-ink)!important}
+html[data-app="a21"]:is([data-skin="a22"],[data-skin="a23"]) :is(#matchPanel.khx-native-result,#matchPanel,#overlay) :is(#matchAgainBtn,#modalBtn){
+  background:var(--v154-primary)!important;color:var(--v154-ink)!important;border:1px solid var(--v154-rim)!important;
+  box-shadow:inset 0 1px #ffffff50!important;text-shadow:none!important
+}
+html[data-app="a21"]:is([data-skin="a22"],[data-skin="a23"]) #matchPanel.khx-native-result[data-rv6-mode="cpu"] .mp-btns .btn,
+html[data-app="a21"]:is([data-skin="a22"],[data-skin="a23"]) #matchPanel.khx-native-result .mp-btns .btn{
+  aspect-ratio:auto!important;min-height:42px!important;max-height:none!important;
+  font-size:clamp(12px,3.9vw,17px)!important;padding:5px 8px!important;white-space:normal;
+  text-shadow:none!important;border:1px solid var(--v154-rim)!important
+}
+html[data-app="a21"]:is([data-skin="a22"],[data-skin="a23"]) #matchPanel.khx-native-result[data-rv6-mode="cpu"] #matchAgainBtn{
+  background:var(--v154-primary)!important;color:var(--v154-ink)!important
+}
+html[data-app="a21"]:is([data-skin="a22"],[data-skin="a23"]) #matchPanel #matchExitBtn,
+html[data-app="a21"]:is([data-skin="a22"],[data-skin="a23"]) #matchPanel.khx-native-result[data-rv6-mode="cpu"] #matchExitBtn{
+  background:var(--v154-secondary)!important;color:var(--v154-text)!important;border:1px solid var(--v154-rim)!important
+}
+html[data-app="a21"]:is([data-skin="a22"],[data-skin="a23"]) #matchPanel.khx-native-result .khx-native-illustration{height:auto;max-height:min(23dvh,180px);object-fit:contain}
+html[data-app="a21"]:is([data-skin="a22"],[data-skin="a23"]) #matchPanelTitle{color:var(--v154-text);font-size:clamp(18px,5vw,24px);margin:0}
+html:is([data-skin="a22"],[data-skin="a23"]) :is(#khEffectPreview .kh-preview-panel,#khFxPurchase .kh-fx-buy-panel){
+  background:var(--v154-panel);border-color:var(--v154-rim);color:var(--v154-text)
+}
+html:is([data-skin="a22"],[data-skin="a23"]) :is(#khEffectPreview button,#khFxInventoryLink,#khFxPurchase button){
+  background:var(--v154-secondary);border-color:var(--v154-rim);color:var(--v154-text)
+}
+html:is([data-skin="a22"],[data-skin="a23"]) :is(#khFxPurchase button[aria-pressed="true"],#khFxPurchase .kh-fx-buy-confirm){
+  background:var(--v154-primary);color:var(--v154-ink)
+}
+html:is([data-skin="a22"],[data-skin="a23"]) #khEffectPreview .kh-preview-table{background:var(--v154-felt);border-color:var(--v154-rim);box-shadow:inset 0 0 0 2px var(--v154-soft)}
+html:is([data-skin="a22"],[data-skin="a23"]) #khEffectPreview :is(.kh-preview-me,.kh-preview-opponent){background:var(--v154-secondary);border-color:var(--v154-rim);color:var(--v154-text)}
+html:is([data-skin="a22"],[data-skin="a23"]) #plFxGrid .kh-fx-action{color:var(--v154-accent)}
+/* The native home and extension use the same nav artwork, not fallback glyphs. */
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) .owner-nav:has(.theme-nav-label) :is(.nav-store,.nav-home,.nav-friends)::before{content:none!important}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"])[data-route^="tournament-"]{
+  --t-panel:var(--v154-panel);--t-emerald:var(--v154-secondary);
+  --t-stroke:var(--v154-rim);--t-accent:var(--v154-text)
+}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) .themed-daily h2{font-size:clamp(16px,5cqw,22px);margin:0;color:var(--v154-text)}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) :is(.theme-badge,.theme-membership,.theme-ceremony){
+  border:1px solid var(--v154-rim);border-radius:3.5cqw;background:var(--v154-panel);
+  padding:3cqw;text-align:center;color:var(--v154-text);margin:0 0 3cqw
+}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) .theme-badge img{width:clamp(48px,22cqw,100px);height:clamp(48px,22cqw,100px);margin:auto}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) .theme-badge h2{margin:4px 0;font-size:clamp(16px,5cqw,22px)}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) .theme-membership{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;align-items:center}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) .theme-membership>div{display:grid;justify-items:center;gap:5px;font-size:clamp(10px,3.2cqw,14px)}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) .theme-membership svg{width:28px;height:28px;color:var(--v154-accent)}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) .theme-membership-portraits{display:flex;justify-content:space-around;align-items:center;gap:12px}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) .theme-membership-portraits .portrait{--sz:clamp(75px,28cqw,128px)!important}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) .theme-ceremony>img{height:clamp(90px,34cqw,180px);width:100%;object-fit:contain}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) .theme-ceremony>h2{margin:4px 0;font-size:clamp(17px,5cqw,24px)}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) .theme-ceremony :is(.champion-face,.live-ball),
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) .themed-result-art :is(.live-level,.live-champion){
+  position:static;inset:auto;transform:none;margin:4px auto;display:grid;place-items:center;color:var(--v154-text)
+}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) .theme-ceremony .live-ball{
+  width:42px;height:42px;border:1px solid var(--v154-rim);border-radius:50%;background:var(--v154-primary);color:var(--v154-ink)
+}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) .theme-ceremony .champion-face{width:auto;height:auto}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) .hero::after{background:linear-gradient(transparent,var(--v154-track))}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) :is(.home,.bracket .slot,.portrait .face,.native-avatar-placeholder,.result-picture .live-level,.result-picture .live-champion){
+  background:var(--v154-secondary);border-color:var(--v154-rim);color:var(--v154-text)
+}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) :is(.scene,.scene-host .scene){background:radial-gradient(ellipse at center,var(--v154-soft),#000b)}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) .themed-result-art .live-level{width:64px;height:64px;font-size:38px;text-shadow:none}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) .themed-result-art .live-champion{width:70px;height:70px}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"])[data-route="tournament-join-confirm"] .body,
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"])[data-route="purchase-confirm"] .body{
+  background:var(--v154-cover),var(--bg) center/cover
+}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"])[data-route="tournament-join-confirm"] .panel.green{border-color:var(--v154-rim)}
+html:is([data-skin="a22"],[data-skin="a23"]) #khxHost{background:var(--v154-track)!important}
+html:is([data-skin="a22"],[data-skin="a23"]) #khxToast{background:var(--v154-secondary)!important;border-color:var(--v154-rim)!important;color:var(--v154-text)!important}
+html[data-app="a21"]:is([data-skin="a22"],[data-skin="a23"]) #matchPanel #rematchYesBtn{background:var(--v154-primary)!important;color:var(--v154-ink)!important;border-color:var(--v154-rim)!important}
+html[data-app="a21"]:is([data-skin="a22"],[data-skin="a23"]) #matchPanel #rematchNoBtn{background:var(--v154-secondary)!important;color:var(--v154-text)!important;border-color:var(--v154-rim)!important}
