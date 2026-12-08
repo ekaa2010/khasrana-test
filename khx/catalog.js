@@ -50,3 +50,15 @@ window.KHM_CATALOG = {
     official: { daily: 20, weekly: 50, monthly: 100, prince: 200, free: 0 }
   }
 };
+
+// Original table reactions restored alongside the cinematic editions.
+// The existing consumable is a single paid entitlement, with two render styles.
+// Separate inventory SKUs require a staging DB catalog migration.
+(function(){
+  var classic={dragon:'تنين ناري',wave:'موجة',tomato:'طماطم',bomb:'قنبلة',chicken:'فرخة',freeze:'تجميد',punch:'بوكس',hearts:'قلوب'};
+  var old=window.KHM_CATALOG.fx.filter(function(f){return classic[f.sku];}).map(function(f){
+    return {sku:'classic_'+f.sku,stockSku:f.sku,name:classic[f.sku]+' (الأصلي)',price:f.price,art:f.art,edition:'classic'};
+  });
+  window.KHM_CATALOG.fx.forEach(function(f){if(classic[f.sku])f.edition='cinematic';});
+  window.KHM_CATALOG.fx.push.apply(window.KHM_CATALOG.fx,old);
+})();

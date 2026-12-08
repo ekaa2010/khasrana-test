@@ -18333,6 +18333,7 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
         for (var i = 0; i < S.players.length; i++)
           S.players[i].hand.push(S.deck.pop());
       validateDeal();   // v99: no dealt hand may break the fairness caps
+      S.dealSeq = (S.dealSeq || 0) + 1; // presentation token: exactly one per actual deal
     }
     /* ---- v99: professional deal validation («نظام تفنيط الورق») ----
        The shuffle itself is sound, but clustered luck still reads as a
@@ -18611,7 +18612,8 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
         render();
       } else {
         S.busy = true; render();
-        if (typeof khThrow !== "undefined" && khThrow.scheduleBot) khThrow.scheduleBot(function(){ S.busy = false; if (!S.over) aiMove(); }, 950);
+        var turnMatch = S, turnSeat = S.turn;
+        if (typeof khThrow !== "undefined" && khThrow.scheduleBot) khThrow.scheduleBot(function(){ if(S!==turnMatch || gameMode!=="cpu" || S.turn!==turnSeat || S.over) return; S.busy = false; aiMove(); }, 950);
         else setTimeout(function(){ S.busy = false; if (!S.over) aiMove(); }, 950);
       }
     }
@@ -19039,6 +19041,7 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
       renderMenu();
       updateActions(myForced);
       fitNamePills();
+      if(window.khDealLocal) window.khDealLocal();
     }
     function renderMenu(){
       if (!S || !S.players.length) return;
@@ -19085,7 +19088,7 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
     function myTurnActive(){ return S && S.turn === 0 && !S.busy && !S.over; }
 
     function onHandClick(c, isForcedCard, anyForced){
-      if (!myTurnActive()) return;
+      if (!myTurnActive() || (window.khDealBlocked && window.khDealBlocked())) return;
       if (anyForced && !isForcedCard){
         banner("مقفول عليك! دي بصرة إجباري — لازم تلعب الورقة المضيئة بالأحمر وتشيل البصرة.", "forced-b");
         var mh = $("myHand");
@@ -19116,7 +19119,7 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
        card, a Basra, a sweep, a legal burn, or a plain trail on the floor.
        There is no throw button and no ready-made capture picking any more. */
     function playSelectedCard(){
-      if (!selCard || !myTurnActive() || suggestMode) return;
+      if (!selCard || !myTurnActive() || suggestMode || (window.khDealBlocked && window.khDealBlocked())) return;
       var card = selCard;
       if (komiTrapActive()){ doPlay(0, card, S.floor.slice()); return; }
       var forced = forcedCards(S.players[0].hand, S.floor);
@@ -19834,6 +19837,7 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
         renderOnline();
         trackMyCap(m, prevOFloor);
         handleLastEvent(m);
+        if(window.khDealOnline) window.khDealOnline(m);
         // v95: O (=== m) already carries the latest `rematch`; a fresh
         // state supersedes the transient declined note, and the
         // rematch consent UI re-renders from the new value.
@@ -20966,7 +20970,7 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
       renderOnline();
     }
     function onlinePlaySelected(){
-      if (!selCard || !myTurnOnline() || suggestMode) return;
+      if (!selCard || !myTurnOnline() || suggestMode || (window.khDealBlocked && window.khDealBlocked())) return;
       wsSend({ t: "play", cardId: selCard.id, authToken: acctAuthToken() });
     }
     function onlineSuggestStart(){
@@ -21018,7 +21022,7 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
       if (typeof m.round === "number") myCapRound = m.round;
       var le = m.lastEvent, newFloor = m.floor || [];
       if (le && le.card){
-        var key = (m.round || 0) + "|" + le.player + "|" + le.card.id + "|" + le.kind + "|" + (le.captured || 0) + "|" + (le.isBasra ? 1 : 0);
+        var key = (m.matchKey || roomCode || "") + "|" + (m.round || 0) + "|" + le.player + "|" + le.card.id + "|" + le.kind + "|" + (le.captured || 0) + "|" + (le.isBasra ? 1 : 0);
         if (key !== myCapEventKey){
           myCapEventKey = key;
           if (le.player === mySeat && le.kind === "capture"){
@@ -30266,7 +30270,7 @@ var khThrow = (function(){
       var du = 0;
       try { du = (window.khDealUntil && window.khDealUntil()) || 0; } catch(e){}
       try { var cu = window.__khFxUntil || 0; if (cu > du) du = cu; } catch(e){}
-      if (du > now && now - t0 < 7000) return;
+      if (du > now || (window.khDealBlocked && window.khDealBlocked())) return;
       clearInterval(iv);
       cb();
     }, 150);
@@ -30449,10 +30453,11 @@ var khThrow = (function(){
     if (typeof S !== "undefined" && S && S.players && S.players[p]) actorSeat = S.players[p].seat;
     if (!src && actorSeat) src = seatCardRect(actorSeat);
     if (!src) return;
+    busyUntil = Math.max(busyUntil, Date.now() + 580);
     var capC = null, capSnaps = [];
     if (capture && capture.length){
       var nGrp = capture.length + 1;
-      busyUntil = Date.now() + 420 + 260 + 340 + nGrp * 45 + 220 + (nGrp - 1) * 40 + 560;
+      busyUntil = Date.now() + 420 + 260 + 340 + nGrp * 45 + 220 + (nGrp - 1) * 40 + 760;
       var rs = [];
       capture.forEach(function(fc){ var e = floorEl(fc.id); if (e) rs.push(R(e)); });
       if (rs.length) capC = centre(rs);
@@ -30476,6 +30481,7 @@ var khThrow = (function(){
     var actorSeatName = null;
     if (!src && typeof relSeat === "function"){ actorSeatName = relSeat(le.player); src = seatCardRect(actorSeatName); }
     if (!src) return;
+    busyUntil = Math.max(busyUntil, Date.now() + 580);
     var isCap = (le.kind === "capture" || le.kind === "burn-komi") && (le.captured || 0) > 0;
     var capSnaps = [], capC = null;
     if (isCap){
@@ -30487,6 +30493,7 @@ var khThrow = (function(){
         if (!newIds[id]) capIds.push(id);
       });
       capSnaps = snapshotCaptured(capIds);
+      busyUntil = Math.max(busyUntil, Date.now() + 420 + 260 + 340 + (capSnaps.length + 1) * 45 + 220 + capSnaps.length * 40 + 760);
       if (capSnaps.length) capC = centre(capSnaps.map(function(sn){ return sn.rect; }));
     }
     if (!capC){
@@ -30627,19 +30634,26 @@ var khThrow = (function(){
   window.addEventListener("pointercancel", onCancel);
 })();
 </script>
+<style id="kh152-seats-deal">
+/* All backs are centered on the same seat/pile axis. Side rows stay within
+   the 62px seat: 4 x 20px minus 3 x 10px = 50px. */
+#stage .seat-side .seat-backs{align-self:center;display:flex;width:100%;justify-content:center;direction:ltr;transform:none!important;gap:0;margin:0}
+#stage .seat-side .seat-backs .card.side-back{--cw:20px;flex:0 0 auto;width:20px;height:28px;margin:0}
+#stage .seat-side .seat-backs .card.side-back+.card.side-back{margin-left:-10px;margin-right:0}
+#stage .seat-top .cpu-backs{direction:ltr;justify-content:center}
+#stage .seat-top .cpu-backs .card+.card{margin-left:calc(var(--cw)*-.38);margin-right:0}
+#stage :is(#topBacks,.seat-backs,#myHand,#floorCards) .card{animation-play-state:running}
+#stage :is(#topBacks,.seat-backs,#myHand,#floorCards) .card:not(.komi){animation:none}
+#stage.kh-deal-pending :is(#myHand,#topBacks,.seat-backs) .card{visibility:hidden}
+</style>
 <script id="kh133deal">
-/* v133 — deal animation. When a fresh deal lands (match start, a new round,
-   or a mid-round redeal), the deck appears in the middle of the felt, does a
-   quick riffle shuffle, then deals card by card: floor cards first (only
-   when the deal actually dealt the floor), then round-robin to every seat.
-   Pure overlay replay over the already-dealt table — the module polls for
-   the all-hands-empty -> all-hands-full signature and animates clones to
-   the real cards' places, revealing each as its clone lands. Any play (or
-   leaving the table) cancels it instantly and restores every card. */
+/* v152 — deal animation keyed by committed local deal sequence or
+   authoritative online round/deck transition. Last throw/collection lands
+   before dealing; only a new round shuffles the deck. No state writes. */
 (function(){
   var reduced = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   if (reduced) return;
-  var prevLocal = null, prevOnline = null, running = false;
+  var localMatch=null, localSeq=0, prevOnline=null, running=false, generation=0, currentFinish=null;
   function R(el){ return el ? el.getBoundingClientRect() : null; }
   function paintBack(clone){
     try {
@@ -30690,34 +30704,41 @@ var khThrow = (function(){
     return "";
   }
   var dealWaitTimer = null;
-  var dealUntil = 0;
+  var dealUntil = 0, stage = document.getElementById("stage");
+  window.khDealBlocked=function(){return running || dealWaitTimer!==null;};
+  function clearPending(){if(stage)stage.classList.remove("kh-deal-pending");}
   window.khDealUntil = function(){ return dealUntil; };
-  function runDeal(mode, withFloor){
-    // v136: never overlap the capture-collection animation — if a take is
-    // still being gathered/collected, hold the shuffle until it lands,
-    // then deal. If a play happens meanwhile, the deal moment has passed.
-    try {
-      var bu = 0;
-      try { if (window.khThrow && khThrow.busyUntil) bu = khThrow.busyUntil() || 0; } catch(e){}
-      try { if ((window.__khFxUntil || 0) > bu) bu = window.__khFxUntil; } catch(e){}
-      if (bu > Date.now()){
-        if (dealWaitTimer) return;
-        var keyS = cancelKey(mode);
-        dealUntil = bu + 80 + (withFloor ? 3600 : 2000);
-        dealWaitTimer = setTimeout(function(){
-          dealWaitTimer = null;
-          if (cancelKey(mode) !== keyS) return;
-          runDeal(mode, withFloor);
-        }, bu - Date.now() + 80);
-        return;
+  function scheduleDeal(mode,withFloor){
+    var token=++generation;
+    if(dealWaitTimer!==null){clearTimeout(dealWaitTimer);dealWaitTimer=null;}
+    if(currentFinish)currentFinish();
+    var ref=mode==="local"?S:O.matchKey||roomCode, key=cancelKey(mode);
+    if(stage)stage.classList.add("kh-deal-pending");
+    function current(){return token===generation &&
+      (mode==="local" ? gameMode==="cpu"&&S===ref&&!S.over : gameMode==="online"&&O&&O.phase==="playing"&&(O.matchKey||roomCode)===ref) &&
+      cancelKey(mode)===key && !document.getElementById("startMenu").classList.contains("show");}
+    function wait(){
+      dealWaitTimer=null;
+      if(!current()){clearPending();dealUntil=0;return;}
+      var busy=Math.max((window.khThrow&&khThrow.busyUntil())||0,window.__khFxUntil||0);
+      if(busy>Date.now()){
+        dealUntil=busy+4200;
+        dealWaitTimer=setTimeout(wait,Math.max(30,busy-Date.now()+60));return;
       }
-    } catch(e){}
-    if (running) return;
+      runDeal(mode,withFloor,current);
+    }
+    // defer until the current synchronous render and the throw's setTimeout(0)
+    // have both completed; arm() reserves the throw window before this point.
+    dealUntil=Date.now()+4200;dealWaitTimer=setTimeout(wait,0);
+  }
+  function runDeal(mode,withFloor,current){
+    clearPending();
+    if(running||!current()){dealUntil=0;return;}
     var felt = document.querySelector(".felt");
-    if (!felt) return;
+    if (!felt){dealUntil=0;return;}
     var T = collectTargets(mode);
     var totalHands = T.mine.length + T.seats.reduce(function(a, b){ return a + b.length; }, 0);
-    if (totalHands < 4) return;
+    if (totalHands < 4){dealUntil=0;return;}
     running = true;
     dealUntil = Date.now() + (withFloor ? 3600 : 2000);
     var key0 = cancelKey(mode);
@@ -30732,6 +30753,7 @@ var khThrow = (function(){
     var cardW = 62, cardH = 88;
     if (T.floor.length){ var r0 = R(T.floor[0]); if (r0){ cardW = r0.width; cardH = r0.height; } }
     var layer = document.createElement("div");
+    layer.dataset.khDeal="true";
     layer.style.cssText = "position:fixed;inset:0;z-index:9998;pointer-events:none;";
     document.body.appendChild(layer);
     var done = false;
@@ -30740,10 +30762,11 @@ var khThrow = (function(){
       dealUntil = 0;
       if (layer.parentNode) layer.parentNode.removeChild(layer);
       hidden.forEach(reveal);
-      running = false;
+      running = false; currentFinish=null;
     }
+    currentFinish=finish;
     var guard = setInterval(function(){
-      if (cancelKey(mode) !== key0 || !document.querySelector(".felt")){ clearInterval(guard); finish(); }
+      if (!current() || cancelKey(mode) !== key0 || !document.querySelector(".felt")){ clearInterval(guard); finish(); }
     }, 90);
     setTimeout(function(){ clearInterval(guard); finish(); }, 4200);
     function mkBack(left, top, w, h, z){
@@ -30809,8 +30832,6 @@ var khThrow = (function(){
       t = rifflePass(t);
       t = rifflePass(t + 40);
       t = cutDeck(t + 30);
-    } else {
-      t = rifflePass(t);
     }
     var dealStart = t + 70;
     function flyTo(targetEl, delay){
@@ -30850,74 +30871,26 @@ var khThrow = (function(){
       }
     }
     setTimeout(function(){ deckShow(false); deckEls.forEach(function(d){ if (d.parentNode) d.parentNode.removeChild(d); }); }, ft + 120);
+    dealUntil=Date.now()+ft+460;
     setTimeout(function(){ clearInterval(guard); finish(); }, ft + 460);
   }
-  function sigLocal(){
-    try {
-      if (typeof S === "undefined" || !S || !S.players || !S.players.length) return null;
-      if (typeof gameStarted !== "undefined" && !gameStarted) return null;
-      return {
-        round: S.round || 1,
-        deck: (S.deck || []).length,
-        hands: S.players.map(function(p){ return (p.hand || []).length; }),
-        handIds: S.players.map(function(p){ return (p.hand || []).map(function(c){ return c.id; }).join(","); }).join("|"),
-        floorIds: (S.floor || []).map(function(c){ return c.id; }).join(","),
-        over: !!S.over
-      };
-    } catch(e){ return null; }
-  }
-  function sigOnline(){
-    try {
-      if (typeof O === "undefined" || !O || !O.players) return null;
-      return {
-        phase: O.phase,
-        round: O.round || 1,
-        hands: O.players.map(function(p){ return p.handCount || 0; }),
-        mine: (O.yourHand || []).length,
-        handIds: (O.yourHand || []).map(function(c){ return c.id; }).join(","),
-        floorIds: (O.floor || []).map(function(c){ return c.id; }).join(",")
-      };
-    } catch(e){ return null; }
-  }
-  function disjoint(a, b){
-    if (!a || !b) return false;
-    var set = {};
-    a.split(/[|,]/).forEach(function(x){ if (x !== "") set[x] = 1; });
-    return b.split(/[|,]/).every(function(x){ return x === "" || !set[x]; });
-  }
-  var pendingInitial = false, pendingInitialAt = 0;
-  document.addEventListener("click", function(e){
-    var t = e.target && e.target.closest ? e.target.closest("#startBtn, #lobbyStartBtn") : null;
-    if (t){ pendingInitial = true; pendingInitialAt = Date.now(); }
-  }, true);
-  setInterval(function(){
-    if (running) return;
-    var sl = sigLocal();
-    if (sl){
-      var allFour = sl.hands.length >= 2 && sl.hands.every(function(h){ return h === 4; });
-      if (allFour && !sl.over && prevLocal){
-        var n = sl.hands.length;
-        if (pendingInitial && Date.now() - pendingInitialAt < 3000){
-          pendingInitial = false; prevLocal = sl; runDeal("local", true); return;
-        }
-        if (sl.round !== prevLocal.round){ prevLocal = sl; runDeal("local", true); return; }
-        if (prevLocal.deck - sl.deck >= 4 * n){ prevLocal = sl; runDeal("local", false); return; }
-        if (disjoint(prevLocal.handIds, sl.handIds) && disjoint(prevLocal.floorIds, sl.floorIds)){ prevLocal = sl; runDeal("local", true); return; }
-      }
-      if (pendingInitial && Date.now() - pendingInitialAt >= 3000) pendingInitial = false;
-      prevLocal = sl;
-    }
-    var so = sigOnline();
-    if (so){
-      var allFourO = so.hands.length >= 2 && so.hands.every(function(h){ return h === 4; }) && so.mine === 4;
-      if (allFourO && so.phase === "playing" && (!prevOnline || prevOnline.phase !== "playing")){ prevOnline = so; runDeal("online", true); return; }
-      if (allFourO && prevOnline){
-        if (so.round !== prevOnline.round){ prevOnline = so; runDeal("online", true); return; }
-        if (disjoint(prevOnline.handIds, so.handIds) && so.phase === "playing"){ prevOnline = so; runDeal("online", false); return; }
-      }
-      prevOnline = so;
-    }
-  }, 120);
+  window.khDealLocal=function(){
+    if(gameMode!=="cpu"||!S||!gameStarted||S.over||!S.dealSeq||document.body.classList.contains("tut-on"))return;
+    if(localMatch!==S){localMatch=S;localSeq=0;}
+    if(localSeq===S.dealSeq)return;
+    var initial=S.lastPlayedId===-1;
+    localSeq=S.dealSeq; // mark before any deferred work, even on repeated renders
+    scheduleDeal("local",initial);
+  };
+  window.khDealOnline=function(m){
+    if(!m||!m.players)return;
+    var prev=prevOnline;
+    prevOnline={match:m.matchKey||roomCode,round:m.round,deck:m.deckCount,phase:m.phase};
+    if(m.phase!=="playing"||!m.players.every(function(p){return p.handCount===4;})||!(m.yourHand||[]).length)return;
+    var fresh=!prev||prev.match!==prevOnline.match||prev.phase!=="playing"||prev.round!==m.round;
+    if(fresh){if(!m.lastEvent)scheduleDeal("online",true);return;}
+    if(prev.deck-m.deckCount===4*m.players.length)scheduleDeal("online",false);
+  };
 })();
 </script>
 
@@ -30931,9 +30904,9 @@ window.addEventListener("load", function(){
   }, 2600);
 });
 </script>
-<link rel="stylesheet" href="khx/src/khx.css?rev=147-qa-flow">
-<script src="khx/src/khx.js?rev=147-qa-flow"></script>
-<script src="khx/catalog.js"></script>
-<script src="khx-adapter.js?rev=147-qa-flow"></script>
+<link rel="stylesheet" href="khx/src/khx.css?rev=152">
+<script src="khx/src/khx.js?rev=152"></script>
+<script src="khx/catalog.js?rev=152"></script>
+<script src="khx-adapter.js?rev=152"></script>
 </body>
 </html>
