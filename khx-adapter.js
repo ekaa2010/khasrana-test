@@ -98,8 +98,8 @@
   function tnyStatusAr(t) { return { open: 'مفتوحة', waiting: 'في الانتظار', drawn: 'اتسحبت القرعة', running: 'جارية', playing: 'جارية', finished: 'منتهية' }[t.status] || t.status; }
   function buildState(route) {
     var r = raw || { coins: 0, xp: 0, wins: 0, played: 0, level: 1, inventory: {}, owned: [], ledger: [], dailyClaimed: false, missionsRaw: null, plan: null };
-    var missions = MISSIONS.map(function (m) {
-      var p = (r.missionsRaw || {})[m[0]] || {};
+    var missions = MISSIONS.filter(function(m){return r.missionsRaw && r.missionsRaw[m[0]];}).map(function (m) {
+      var p = r.missionsRaw[m[0]];
       return { name: m[1], done: p.progress || 0, total: p.target || 1, reward: p.prize || 0, claimed: !!p.claimed, period: m[0].indexOf('weekly_') === 0 ? 'weekly' : 'daily' };
     });
     var tourneysAll = tnyList.map(function (t) {
@@ -207,7 +207,7 @@
   }
   function refreshDetail() {
     if (!ui.tournamentId) return Promise.resolve();
-    return tny('detail', { id: ui.tournamentId }).then(function (r) { if (r.ok) tnyDetail = r.tournament; });
+    var id=ui.tournamentId,key=sessionKey();return tny('detail', { id: id }).then(function (r) { if (id===ui.tournamentId&&key===sessionKey()) tnyDetail=r.ok?r.tournament:null; });
   }
   function setSt(patch) { if (view) { builtForRoute = view._route || 'store'; view.setState(Object.assign(buildState(view._route || 'store'), patch || {})); } }
   function refreshView(route, notice) {
@@ -241,9 +241,10 @@
     view = window.KHVisual.mount(h, { state: st, assetBase: ASSET_BASE, onAction: onAction, onRender: function (s) {
       if (!view) return;
       view._route = s.route;
+      paintActualProfile(h);
       if ((s.route === 'tournament-list' || s.route === 'tournament-history') && builtForRoute !== s.route) { builtForRoute = s.route; setSt({}); }
     } });
-    view._route = st.route;
+    view._route = st.route; paintActualProfile(h);
     refreshAll().then(function (r) {
       if (!view || ticket !== openTicket) return;
       var currentRoute = view._route || st.route;
@@ -253,6 +254,13 @@
       }
       setSt({ notice: !session() ? st.notice : !r.ok ? errText(r.error) : '' });
     });
+  }
+  function paintActualProfile(host) {
+    var target=host&&host.querySelector('.owner-avatar'),actual=$('#homeAvatar');
+    if(!target||!actual)return;
+    var av=actual.cloneNode(true);av.removeAttribute('id');av.className='owner-native-avatar';
+    // Only the native game-rendered avatar is cloned; no server HTML injected.
+    target.replaceChildren(av);
   }
   function closeExt() { ++openTicket; if (ui.royalQueued) { ui.royalQueued = false; clearTimeout(royalPoll); tny('royal_cancel'); } if (view) { view.destroy(); view = null; } var h = $('#khxHost'); if (h) h.style.display = 'none'; }
   // Anchor scenes to the real existing table, without replacing seats or cards.
@@ -305,6 +313,7 @@
     if (!panel || !title) return;
     var existing = panel.querySelector('.khx-native-illustration');
     if (existing) existing.remove();
+    var oldMessage=panel.querySelector('.khx-native-message');if(oldMessage)oldMessage.remove();
     panel.classList.remove('khx-native-result'); title.classList.remove('khx-native-hide-title');
     if (!winnerSeatPos) return; // tie or unknown: preserve original native result.
     var route = winnerSeatPos === 'me' ? 'match-win' : 'match-defeat';
@@ -313,6 +322,34 @@
     image.onload = function () { if (!image.isConnected) return; panel.classList.add('khx-native-result'); title.classList.add('khx-native-hide-title'); };
     image.onerror = function () { image.remove(); };
     panel.insertBefore(image, title);
+    if(route==='match-defeat'){
+      var message=document.createElement('p');message.className='khx-native-message';message.textContent='ماتش جميل! المرة الجاية حظ أوفر إن شاء الله.';title.after(message);
+    }
+    var body=panel.querySelector('#matchPanelBody'),cards=panel.querySelectorAll('.mp-score-card');
+    // Use the canonical table, including online and 3/4 player totals; keep the entire original breakdown.
+    if(!cards.length&&body){
+      var table=body.querySelector('table');
+      if(table&&table.rows.length>1){
+        var names=table.rows[0].cells,totals=table.rows[table.rows.length-1].cells;
+        if(names.length===totals.length&&names.length>=3&&names.length<=5){
+          var compact=document.createElement('div');compact.className='mp-score-cards';
+          for(var i=1;i<names.length;i++){
+            var card=document.createElement('div'),name=document.createElement('span'),value=document.createElement('strong');
+            card.className='mp-score-card';name.className='mp-score-name';value.className='mp-score-value';
+            name.textContent=names[i].textContent;value.textContent=totals[i].textContent;card.append(name,value);compact.appendChild(card);
+          }
+          var details=document.createElement('details'),summary=document.createElement('summary');details.className='mp-detail';summary.textContent='تفاصيل النتيجة';details.appendChild(summary);table.before(compact,details);details.appendChild(table);cards=compact.querySelectorAll('.mp-score-card');
+        }
+      }
+    }
+    var seatNames=['me','top','left','right'];
+    cards.forEach(function(card,i){
+      var n=card.querySelector('.mp-score-name'),name=n&&n.textContent.trim();
+      var seat=seatNames.find(function(k){var el=$('#name-'+k);return el&&el.textContent.trim()===name;});
+      if(!seat&&panel.dataset.rv6Mode==='cpu'&&cards.length===2)seat=['me','top'][i];
+      var a=seat&&$('#seat-'+seat+' .avatar');if(!a||card.querySelector('.khx-result-avatar'))return;
+      var copy=a.cloneNode(true);copy.removeAttribute('id');copy.className='khx-result-avatar';card.prepend(copy);
+    });
     image.src = ASSET_BASE + 'locked/' + route + '.webp';
   }
 
@@ -431,7 +468,11 @@
         setSt({ notice: code ? ('كود الدعوة: ' + code) : 'البطولات الرسمية من غير كود دعوة' }); return;
       }
       case 'tutorial-next': setSt({ notice: 'التعليم الكامل جوه اللعبة من زرار «إزاي تلعب»' }); return;
-      case 'native': closeExt(); return;
+      case 'native': {
+        closeExt();
+        var nativeIds={cpu:'#playCpuBtn',online:'#onlineBtn',friends:'#homeFriendsNavBtn',settings:'#homeGearBtn',invites:'#homeNotifInvites','friends-requests':'#homeNotifFriends',profile:'#homeProfileBtn'};
+        var n=nativeIds[value]&&$(nativeIds[value]);if(n&&!n.disabled)n.click();return;
+      }
       default: refreshView(route); return;
     }
   }
@@ -485,7 +526,8 @@
     var daily = document.createElement('button'); daily.type='button';daily.id='khDailyMission';
     daily.innerHTML='<img alt="" src="'+ASSET_BASE+'props/mission-scroll.webp"><span class="mission-text"><b>المهمة اليومية</b><small id="khDailyMissionStatus">مكافأة الدخول اليومي</small></span><span class="mission-chevron" aria-hidden="true">‹</span>';
     daily.addEventListener('click',function(){openExt('missions');});
-    leader.parentElement.insertBefore(daily,leader);
+    var stage=leader.closest('.ref-v2-home-stage');if(stage&&leader.parentElement.parentElement===stage)stage.insertBefore(daily,leader.parentElement);else leader.parentElement.insertBefore(daily,leader);
+    var ribbon=$('#homeStoreBtn .soon-ribbon');if(ribbon)ribbon.textContent='جديد';
     paintChip();
   }
 
