@@ -626,38 +626,75 @@
   function wireFxName(sku){return sku==='chicken'?'chickenfly':sku;}
   function stock(sku){return lastSnapOk&&raw?Math.max(0,Number(raw.inventory[sku])||0):null;}
   function eventId(){return window.crypto&&crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,function(c){var n=Math.random()*16|0;return (c==='x'?n:n&3|8).toString(16);});}
-  function playEffectArt(host,sku,from,to) {
-    var f=effect(sku); if(!f||!host||!from||!to)return;
-    var a=from.getBoundingClientRect(),b=to.getBoundingClientRect(),h=host.getBoundingClientRect();
+  /* v149 premium compositor. One render path for shop preview and confirmed match echoes.
+   * The approved transparent catalog sprites are animated with per-SKU particles,
+   * table-sized paths, impact rings and sound; no game state is changed. */
+  var fxImages={}, fxScenes=new WeakMap();
+  var fxStyles={
+    dragon:{c:['#49e7a4','#ffd88b','#ff6826'],ms:3400,hit:.64,count:42,sound:['sfxRoar','sfxFireHiss']},
+    wave:{c:['#2dc5fa','#e5fcff','#1a7dbe'],ms:2600,hit:.58,count:38,sound:['sfxWhoosh','sfxSplash']},
+    bomb:{c:['#ffb43c','#fff5bb','#687582'],ms:2350,hit:.55,count:46,sound:['sfxWhoosh','sfxBoom']},
+    punch:{c:['#ffb738','#fff6d5','#f75d35'],ms:1500,hit:.51,count:26,sound:['sfxWhoosh','sfxPunchSnd']},
+    freeze:{c:['#adf1ff','#ffffff','#4cc6ef'],ms:2400,hit:.50,count:34,sound:['sfxFreezeSnd','sfxCrack']},
+    chicken:{c:['#fff2cc','#f6b94c','#fff'],ms:2300,hit:.64,count:24,sound:['sfxWhoosh','sfxPlop']},
+    tomato:{c:['#ff3434','#fdb66b','#72cc55'],ms:1650,hit:.54,count:28,sound:['sfxWhoosh','sfxSplat']},
+    hearts:{c:['#ff65a6','#ffd4ed','#fb316d'],ms:2200,hit:.58,count:28,sound:['sfxWhoosh','sfxSparkle']},
+    laugh:{c:['#ffd46b','#fff0ae','#ff9c3c'],ms:2150,hit:.48,count:24,sound:['sfxWhoosh','premiumLaugh']},
+    shock:{c:['#fffbd6','#cfb1ff','#7dbbff'],ms:1800,hit:.48,count:28,sound:['sfxWhoosh','sfxCrack']}
+  };
+  function fxImage(sku){if(!fxImages[sku]){var im=new Image();im.src=ASSET_BASE+effect(sku).art+'.webp';fxImages[sku]=im;}return fxImages[sku];}
+  function fxSound(n){try{if(n==='premiumLaugh'&&window.fxSndOk&&window.fxSndOk()&&window.audioCtx&&window.tone){var t=window.audioCtx.currentTime;[330,305,360,285,245].forEach(function(f,i){window.tone(f,f*.68,t+i*.14,.12,'triangle',.08);if(window.noiseHit)window.noiseHit(t+i*.14,.075,950,620,.032);});}else if(typeof window[n]==='function')window[n]();}catch(e){}}
+  function playEffectArt(host,sku,from,to,table){
+    var f=effect(sku),style=fxStyles[sku];if(!f||!style||!host||!from||!to)return false;
+    var prev=fxScenes.get(host);if(prev)prev();
+    var h=host.getBoundingClientRect(),a=from.getBoundingClientRect(),b=to.getBoundingClientRect();
+    if(!h.width||!h.height||!b.width||!b.height)return false;
     var x=a.left+a.width/2-h.left,y=a.top+a.height/2-h.top,tx=b.left+b.width/2-h.left,ty=b.top+b.height/2-h.top;
-    var art=document.createElement('img');art.className='kh-fx-art-flight';art.src=ASSET_BASE+f.art+'.webp';art.alt='';host.appendChild(art);
-    var reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    var size=Math.min(170,Math.max(66,h.width*.32));art.style.width=size+'px';art.style.height=size+'px';
-    var spin={dragon:18,bomb:360,punch:0,wave:0,chicken:-20,tomato:140,freeze:0,hearts:12,laugh:0,shock:0}[sku]||0;
-    var desc={dragon:'🔥',bomb:'💥',punch:'⭐',wave:'💧',chicken:'🐔',tomato:'🍅',freeze:'❄️',hearts:'💗',laugh:'😂',shock:'⚡'}[sku];
-    var duration=reduced?150:sku==='dragon'?1550:950;
-    function t(px,py,scale,r){return 'translate('+px+'px,'+py+'px) translate(-50%,-50%) scale('+scale+') rotate('+r+'deg)';}
-    var frames=[{transform:t(x,y,.45,0),opacity:0},{transform:t(x*.65+tx*.35,y*.65+ty*.35-26,1.0,spin*.3),opacity:1,offset:.38},{transform:t(tx,ty,1.1,spin),opacity:1,offset:.77},{transform:t(tx,ty,.6,spin),opacity:0}];
-    if(art.animate)art.animate(frames,{duration:duration,easing:'ease-in-out',fill:'forwards'});else art.style.transform=t(tx,ty,1,0);
-    setTimeout(function(){
-      if(!host.isConnected||!art.isConnected)return;
-      var impact=document.createElement('span');impact.className='kh-fx-art-impact';impact.textContent=desc;impact.style.left=tx+'px';impact.style.top=ty+'px';host.appendChild(impact);
-      if(to.animate&&!reduced)to.animate([{transform:'scale(1)'},{transform:'scale(1.12) rotate(-5deg)'},{transform:'scale(1)'}],{duration:340});
-      setTimeout(function(){impact.remove();},750);
-    }, Math.round(duration*.72));
-    setTimeout(function(){art.remove();},duration+120);
+    var tb=(table||host).getBoundingClientRect(),cx=tb.left+tb.width/2-h.left,cy=tb.top+tb.height/2-h.top;
+    var scene=document.createElement('canvas');scene.className='kh-premium-canvas';scene.setAttribute('aria-hidden','true');host.appendChild(scene);
+    var ctx=scene.getContext('2d');if(!ctx){scene.remove();return false;}
+    var reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches,ms=reduced?450:style.ms;
+    var dpr=Math.min(window.devicePixelRatio||1,1.5,Math.sqrt(900000/(h.width*h.height))),w=h.width,H=h.height,U=Math.max(.6,Math.min(1.5,w/375,H/320));
+    scene.width=Math.round(w*dpr);scene.height=Math.round(H*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);
+    var art=fxImage(sku),start=0,frame=0,hit=false,closed=false,anim=[],live=host.id==='fxLayer',modeRef=window.gameMode,matchRef=window.S,roomRef=window.roomCode;
+    var clamp=function(v){return Math.max(0,Math.min(1,v));},lerp=function(a,b,t){return a+(b-a)*t;},ease=function(v){v=clamp(v);return v*v*(3-2*v);};
+    var particles=Array.from({length:style.count},function(_,i){return {a:i*2.39996,s:.4+(i%9)/10,r:3+(i%5),color:style.c[i%3],delay:(i%7)*.015};});
+    function stop(){if(closed)return;closed=true;cancelAnimationFrame(frame);anim.forEach(function(a){a.cancel();});scene.remove();if(fxScenes.get(host)===stop)fxScenes.delete(host);}
+    function glow(px,py,r,c,alpha){ctx.save();ctx.globalAlpha=alpha;var g=ctx.createRadialGradient(px,py,0,px,py,r);g.addColorStop(0,c);g.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=g;ctx.fillRect(px-r,py-r,2*r,2*r);ctx.restore();}
+    function ring(px,py,r,col,alpha){ctx.save();ctx.globalAlpha=alpha;ctx.strokeStyle=col;ctx.shadowColor=col;ctx.shadowBlur=13;ctx.lineWidth=3*U;ctx.beginPath();ctx.ellipse(px,py,r,Math.max(2,r*.68),0,0,Math.PI*2);ctx.stroke();ctx.restore();}
+    function sprite(px,py,size,angle,opacity,flip){if(!art.complete||!art.naturalWidth)return;ctx.save();ctx.globalAlpha=opacity;ctx.translate(px,py);ctx.rotate(angle);if(flip)ctx.scale(-1,1);ctx.shadowColor=style.c[0];ctx.shadowBlur=13*U;var ratio=art.naturalHeight/art.naturalWidth;ctx.drawImage(art,-size/2,-size*ratio/2,size,size*ratio);ctx.restore();}
+    function heart(px,py,r,c,alpha){ctx.save();ctx.globalAlpha=alpha;ctx.fillStyle=c;ctx.translate(px,py);ctx.scale(r/12,r/12);ctx.beginPath();ctx.moveTo(0,5);ctx.bezierCurveTo(-20,-7,-6,-17,0,-7);ctx.bezierCurveTo(6,-17,20,-7,0,5);ctx.fill();ctx.restore();}
+    function burst(q){particles.forEach(function(p,i){var f=clamp((q-p.delay)/(1-p.delay));if(f<=0||f>=1)return;var r=(14+f*(sku==='bomb'?160:sku==='wave'?145:105)*p.s)*U,px=tx+Math.cos(p.a)*r,py=ty+Math.sin(p.a)*r*.75+(sku==='chicken'?f*36:0);ctx.save();ctx.globalAlpha=(1-f)*.95;ctx.fillStyle=p.color;ctx.shadowColor=p.color;ctx.shadowBlur=8;if(sku==='hearts'){ctx.restore();heart(px,py,p.r*2.8*U,p.color,1-f);return;}ctx.translate(px,py);ctx.rotate(p.a+f*3);if(sku==='freeze'||sku==='shock'){ctx.fillRect(-p.r,-p.r*2,p.r*1.5,p.r*4);}else if(sku==='chicken'){ctx.beginPath();ctx.ellipse(0,0,p.r*2.8,p.r*.6,0,0,Math.PI*2);ctx.fill();}else{ctx.beginPath();ctx.arc(0,0,p.r*U*(1-f*.4),0,Math.PI*2);ctx.fill();}ctx.restore();});}
+    function impact(){if(hit)return;hit=true;fxSound(style.sound[1]);if(reduced)return;var wobble=sku==='wave'||sku==='bomb'||sku==='punch'||sku==='dragon';if(wobble&&table&&table.animate)anim.push(table.animate([{translate:'0px 0px'},{translate:'-4px 2px'},{translate:'4px -2px'},{translate:'-2px 1px'},{translate:'0px 0px'}],{duration:400,easing:'ease-out'}));if(to.animate)anim.push(to.animate([{scale:'1'},{scale:sku==='laugh'?'1.19':'1.09',rotate:'-5deg'},{scale:'1',rotate:'0deg'}],{duration:440}));}
+    function tick(now){if(closed||!host.isConnected||!to.isConnected||!scene.isConnected||(live&&(window.gameMode!==modeRef||(modeRef==='cpu'&&window.S!==matchRef)||(modeRef==='online'&&window.roomCode!==roomRef)))){stop();return;}if(!start){start=now;fxSound(style.sound[0]);}var t=clamp((now-start)/ms),f=clamp(t/style.hit),z=clamp((t-style.hit)/(1-style.hit)),size=Math.min(w*.45,142*U),px=lerp(x,tx,ease(f)),py=lerp(y,ty,ease(f))-Math.sin(f*Math.PI)*65*U;
+      ctx.clearRect(0,0,w,H);if(reduced){sprite(tx,ty,size,0,1-t,false);if(t>.5)impact();}else{
+        if(t<style.hit){if(sku==='dragon'||sku==='chicken'){var theta=Math.atan2((y-cy)/(tb.height*.42||1),(x-cx)/(tb.width*.42||1))+f*Math.PI*2;var orbX=cx+Math.cos(theta)*tb.width*.40,orbY=cy+Math.sin(theta)*tb.height*.38;var mix=ease((f-.78)/.22);px=lerp(orbX,tx,mix);py=lerp(orbY,ty+30*U,mix);size*=sku==='dragon'?1.1:.78;for(var k=1;k<8;k++){var q=theta-k*.17;glow(cx+Math.cos(q)*tb.width*.4,cy+Math.sin(q)*tb.height*.38,19*U,style.c[k%3],.21*(1-k/8));}}
+          if(sku==='wave'){var ww=Math.max(50,tb.width*.83),wy=lerp(y,ty,f);ctx.save();ctx.globalAlpha=.73;var grad=ctx.createLinearGradient(0,wy-45*U,0,wy+65*U);grad.addColorStop(0,'#e8ffff');grad.addColorStop(.32,'#2dc5fa');grad.addColorStop(1,'#1a7dbe00');ctx.fillStyle=grad;ctx.beginPath();ctx.moveTo(cx-ww/2,wy+45*U);for(var j=0;j<=16;j++){var xx=cx-ww/2+ww*j/16;ctx.lineTo(xx,wy+Math.sin(j*.75+t*24)*13*U-14*U);}ctx.lineTo(cx+ww/2,wy+65*U);ctx.closePath();ctx.fill();ctx.restore();py=wy;size=Math.min(w*.65,190*U);}
+          if(sku==='hearts')for(var j=0;j<8;j++){var v=clamp(f-j*.055);heart(lerp(x,tx,v)+Math.sin(j*2+v*7)*25*U,lerp(y,ty,v)-Math.sin(v*Math.PI)*55*U,9*U,style.c[j%3],.85);}
+          glow(px,py,size*.73,style.c[0],.28);sprite(px,py,size*(.65+.35*Math.sin(f*Math.PI/2)),sku==='bomb'?f*Math.PI*2:sku==='tomato'?f*3:sku==='laugh'?Math.sin(f*22)*.12:0,Math.min(1,t*12),px>tx);
+        }
+        if(t>=style.hit){impact();glow(tx,ty,(36+z*100)*U,style.c[0],(1-z)*.63);ring(tx,ty,(12+z*116)*U,style.c[1],(1-z)*.88);if(z>.10)ring(tx,ty,(10+(z-.10)*105)*U,style.c[0],(1-z)*.45);burst(z);
+          if(sku==='dragon'&&z<.54){var fx=tx+Math.min(90,tb.width*.22)*U,fy=ty+56*U;sprite(fx,fy,size*.95,-.2,1-z,true);for(var i=0;i<18;i++){var k=(z*3+i*.071)%1;glow(lerp(fx-20,tx,k)+Math.sin(i*2.4)*14*U*k,lerp(fy-10,ty,k), (12+k*22)*U,style.c[i%3],(1-z)*.60);}}
+          if(sku==='freeze'&&z<.86){ctx.save();ctx.globalAlpha=.62*(1-z);ctx.fillStyle='#b7f6ff';ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.shadowColor='#6ef4ff';ctx.shadowBlur=12;ctx.beginPath();for(var j=0;j<12;j++){var angle=j*Math.PI/6,rr=(b.width*.61+((j%2)*12))*U;ctx.lineTo(tx+Math.cos(angle)*rr,ty+Math.sin(angle)*rr);}ctx.closePath();ctx.fill();ctx.stroke();for(var j=0;j<6;j++){ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(tx+Math.cos(j*1.7)*b.width*.6,ty+Math.sin(j*1.7)*b.height*.6);ctx.stroke();}ctx.restore();}
+          if(sku==='shock'&&z<.65){ctx.save();ctx.strokeStyle=style.c[0];ctx.shadowColor=style.c[2];ctx.shadowBlur=15;ctx.lineWidth=3*U;for(var j=0;j<4;j++){ctx.beginPath();ctx.moveTo(tx,ty);for(var i=1;i<6;i++){var angle=j*1.57;ctx.lineTo(tx+Math.cos(angle)*i*15*U+Math.sin(i*5+j+t*25)*9*U,ty+Math.sin(angle)*i*15*U+Math.cos(i*4+t*22)*9*U);}ctx.stroke();}ctx.restore();}
+          if(sku==='laugh'||sku==='chicken'||sku==='punch')sprite(tx,ty-13*U,size*(1.04+Math.sin(z*18)*.08),Math.sin(z*16)*.1,(1-z)*.92,false);
+        }
+      }if(t<1)frame=requestAnimationFrame(safeTick);else stop();}
+    function safeTick(now){try{tick(now);}catch(e){stop();console.warn('KH premium effect:',sku,e);}}
+    fxScenes.set(host,stop);frame=requestAnimationFrame(safeTick);return true;
   }
   function closeEffectPreview(){
     clearTimeout(previewTimer);previewTimer=null;
-    if(previewLayer){previewLayer.remove();previewLayer=null;}
+    if(previewLayer){var fx=previewLayer.querySelector('.kh-preview-fx'),stop=fx&&fxScenes.get(fx);if(stop)stop();previewLayer.remove();previewLayer=null;}
   }
   function openEffectPreview(sku){
-    var f=effect(sku);if(!f)return;closeEffectPreview();
+    try{window.ensureAudio();}catch(e){}
+    var f=effect(sku);if(!f)return;fxImage(sku);closeEffectPreview();
     var host=document.createElement('div');host.id='khEffectPreview';host.className='kh-effect-preview';host.setAttribute('role','dialog');host.setAttribute('aria-modal','true');host.setAttribute('aria-label','معاينة '+f.name);
     host.innerHTML='<div class="kh-preview-panel"><header><b></b><button type="button" class="kh-preview-close" aria-label="إغلاق">×</button></header><p>تجربة مجانية — لا تخصم كوينز ولا تستهلك أي قطعة</p><div class="kh-preview-table"><div class="kh-preview-opponent">👤<small>الخصم</small></div><div class="kh-preview-cards">♠ ♦ ♣</div><div class="kh-preview-me">👤<small>أنت</small></div><div class="kh-preview-fx"></div></div><p class="kh-preview-stock"></p><div class="kh-preview-buttons"><button type="button" class="kh-preview-again">▶ جرّب تاني</button><button type="button" class="kh-preview-done">رجوع</button></div></div>';
     host.querySelector('header b').textContent=f.name;
     var n=stock(sku);host.querySelector('.kh-preview-stock').textContent=(n===null?'':('في مقتنياتك: '+n+' · '))+'داخل المباراة اضغط على صورة الخصم لاستخدام المؤثر.';
-    var launch=function(){var fx=host.querySelector('.kh-preview-fx');fx.replaceChildren();playEffectArt(fx,sku,host.querySelector('.kh-preview-me'),host.querySelector('.kh-preview-opponent'));};
+    var launch=function(){try{window.ensureAudio();}catch(e){}var fx=host.querySelector('.kh-preview-fx');playEffectArt(fx,sku,host.querySelector('.kh-preview-me'),host.querySelector('.kh-preview-opponent'),host.querySelector('.kh-preview-table'));};
     host.querySelector('.kh-preview-close').onclick=closeEffectPreview;host.querySelector('.kh-preview-done').onclick=closeEffectPreview;host.querySelector('.kh-preview-again').onclick=launch;
     host.addEventListener('click',function(e){if(e.target===host)closeEffectPreview();});document.body.appendChild(host);previewLayer=host;host.querySelector('.kh-preview-again').focus();
     previewTimer=setTimeout(launch,160);
@@ -667,7 +704,7 @@
     var key=sessionKey();
     return econ('snapshot').then(function(r){if(key!==sessionKey())return false;lastSnapOk=!!r.ok;if(r.ok)raw=normalize(r.snapshot);paintChip();if(view)setSt({});return !!r.ok;});
   }
-  function fxNote(msg){var n=$('#plFxNote');if(n)n.textContent=msg;}
+  function fxNote(msg){var n=$('#plFxNote'),q=$('#khQuickFxNote');if(n)n.textContent=msg;if(q)q.textContent=msg;}
   function renderPaidPicker(){
     var grid=$('#plFxGrid'),box=$('#plFxBox');if(!grid||!box||box.hidden)return;
     var online=window.gameMode==='online';grid.replaceChildren();
@@ -687,32 +724,51 @@
     return result;
   };
   if(typeof nativeFxPlay==='function')window.fxPlayScene=function(from,to,id){
-    if(id==='laugh'||id==='shock'){
-      var a=$('#seat-'+from+' .av-wrap'),b=$('#seat-'+to+' .av-wrap');if(a&&b)playEffectArt($('#fxLayer'),id,a,b);return;
-    }
+    var sku=id==='chickenfly'?'chicken':id,a=$('#seat-'+from+' .av-wrap'),b=$('#seat-'+to+' .av-wrap');
+    if(a&&b&&from!==to&&playEffectArt($('#fxLayer'),sku,a,b,$('.table3d')))return;
     return nativeFxPlay.apply(this,arguments);
   };
-  window.fxSend=function(id){
-    var sku=id==='chickenfly'?'chicken':id,f=effect(sku),target=window.plTarget;
-    if(!f||!target||!target.fxOnTable)return;
+  function sendPaidFx(id,target){
+    var sku=id==='chickenfly'?'chicken':id,f=effect(sku);
+    if(!f||!target||!target.fxOnTable){fxNote('اختار خصم موجود في الماتش');return;}
     if(window.gameMode==='cpu'){
-      if(!target.fxPos||target.fxCpuIdx<=0)return;window.plClose();window.ensureAudio();window.fxPlayScene('me',target.fxPos,id);return;
+      if(!target.fxPos||target.fxCpuIdx<=0)return;closeQuickFx();window.plClose();window.ensureAudio();window.fxPlayScene('me',target.fxPos,id);return;
     }
     if(window.gameMode!=='online'||window.onlinePhase!=='playing'||!Number.isInteger(target.fxAbs)||target.fxAbs===window.mySeat||!window.ws||window.ws.readyState!==1){fxNote('المؤثرات تستخدم أثناء مباراة أونلاين متصلة');return;}
-    if(fxPending){fxNote('استنى تأكيد المؤثر السابق');return;}
+    if(fxPending&&fxPending.key!==sessionKey()){clearTimeout(fxPending.timer);fxPending=null;}if(fxPending){fxNote('استنى تأكيد المؤثر السابق');return;}
     if(!stock(sku)){fxNote('المؤثر مش موجود في مقتنياتك');return;}
     var now=Date.now();if(now-window.fxLastSentAt<window.FX_COOLDOWN){fxNote('استنى شوية بين التفاعلات');return;}
     var ev=eventId();window.fxLastSentAt=now;window.ensureAudio();
     var pending={event:ev,fx:id,key:sessionKey()};fxPending=pending;
-    pending.timer=setTimeout(function(){if(fxPending===pending){fxPending=null;refreshFxStock().then(function(){renderPaidPicker();});toast('لم يصل تأكيد المؤثر — تحقق من مقتنياتك');}},12000);
-    window.wsSend({t:'fx',fx:id,to:target.fxAbs,event:ev});fxNote('جاري تأكيد الاستخدام…');renderPaidPicker();window.plClose();
-  };
+    pending.timer=setTimeout(function(){if(fxPending===pending){fxPending=null;refreshFxStock().then(function(){renderPaidPicker();paintQuickFx();});toast('لم يصل تأكيد المؤثر — تحقق من مقتنياتك');}},12000);
+    window.wsSend({t:'fx',fx:id,to:target.fxAbs,event:ev});fxNote('جاري تأكيد الاستخدام…');renderPaidPicker();closeQuickFx();window.plClose();
+  }
+  window.fxSend=function(id){sendPaidFx(id,window.plTarget);};
   if(typeof nativeMessage==='function')window.onlineOnMessage=function(m){
     var pending=fxPending,matched=pending&&pending.key===sessionKey()&&m&&((m.t==='fx'&&m.from===window.mySeat&&m.event===pending.event)||(m.t==='fx-denied'&&(m.event===pending.event||(!m.event&&m.fx===pending.fx))));
-    if(matched){clearTimeout(pending.timer);fxPending=null;refreshFxStock().then(function(){renderPaidPicker();});toast(m.t==='fx'?'تم إرسال المؤثر ✓':'لم يتم إرسال المؤثر — تحقق من مقتنياتك');}
+    if(matched){clearTimeout(pending.timer);fxPending=null;refreshFxStock().then(function(){renderPaidPicker();paintQuickFx();});toast(m.t==='fx'?'تم إرسال المؤثر ✓':'لم يتم إرسال المؤثر — تحقق من مقتنياتك');}
     if(m&&m.t==='fx-denied')return;
     return nativeMessage.apply(this,arguments);
   };
+  /* Dedicated match-entry button; the opponent profile is no longer required. */
+  var quickFx=null,quickTarget=null,quickLoading=false;
+  function matchTargets(){
+    var online=window.gameMode==='online';
+    return ['top','left','right'].map(function(pos){
+      var seat=$('#seat-'+pos);if(!seat||!seat.getClientRects().length||getComputedStyle(seat).display==='none')return null;
+      if(online){var i=window.plSeatInfo&&window.plSeatInfo[pos];return i&&i.fxAbs!==window.mySeat?i:null;}
+      var players=window.S&&window.S.players||[];for(var i=0;i<players.length;i++){var p=players[i];if(p.seat===pos&&!p.human)return {name:p.name,fxPos:pos,fxCpuIdx:i,fxOnTable:true};}return null;
+    }).filter(Boolean);
+  }
+  function closeQuickFx(){if(quickFx)quickFx.remove();quickFx=null;quickTarget=null;quickLoading=false;}
+  function paintQuickFx(){
+    if(!quickFx)return;var targets=matchTargets(),online=window.gameMode==='online',row=quickFx.querySelector('.kh-quick-targets'),grid=quickFx.querySelector('.kh-quick-grid');
+    quickTarget=targets.find(function(t){return t.fxPos===quickTarget;})?.fxPos||targets[0]?.fxPos||null;
+    row.replaceChildren();targets.forEach(function(t){var b=document.createElement('button');b.type='button';b.textContent=t.name;b.setAttribute('aria-pressed',String(t.fxPos===quickTarget));b.onclick=function(){quickTarget=t.fxPos;paintQuickFx();};row.appendChild(b);});
+    grid.replaceChildren();CAT.fx.slice().sort(function(a,b){return (stock(b.sku)||0)-(stock(a.sku)||0);}).forEach(function(f){var n=stock(f.sku),b=document.createElement('button');b.type='button';b.className='kh-quick-item';b.disabled=!quickTarget||online&&(quickLoading||!n||!!fxPending);var im=document.createElement('img');im.src=ASSET_BASE+f.art+'.webp';im.alt='';var name=document.createElement('b');name.textContent=f.name;var qty=document.createElement('small');qty.textContent=online?(n===null?'جاري التحديث':n?'إرسال · متبقي '+n:'غير متوفر'):'تجربة مجانية';b.append(im,name,qty);b.onclick=function(){var target=matchTargets().find(function(t){return t.fxPos===quickTarget;});if(target)sendPaidFx(wireFxName(f.sku),target);};grid.appendChild(b);});
+  }
+  function openQuickFx(){try{window.ensureAudio();}catch(e){}closeQuickFx();quickLoading=window.gameMode==='online';quickFx=document.createElement('div');quickFx.id='khQuickFx';quickFx.className='kh-effect-preview';quickFx.setAttribute('role','dialog');quickFx.setAttribute('aria-modal','true');quickFx.innerHTML='<div class="kh-preview-panel"><header><b>مؤثراتي</b><button type="button" class="kh-preview-close" aria-label="إغلاق">×</button></header><p>اختار الخصم والمؤثر</p><div class="kh-quick-targets"></div><div class="kh-quick-grid"></div><p id="khQuickFxNote" role="status"></p></div>';quickFx.querySelector('.kh-preview-close').onclick=closeQuickFx;quickFx.onclick=function(e){if(e.target===quickFx)closeQuickFx();};document.body.appendChild(quickFx);paintQuickFx();if(window.gameMode==='online'){fxNote('جاري تحديث مقتنياتك…');refreshFxStock().then(function(ok){if(quickFx){quickLoading=false;paintQuickFx();fxNote(ok?'كل إرسال يستخدم قطعة واحدة':'تعذر تحديث مقتنياتك. افتح المؤثرات مجددًا.');}});}else fxNote('التجربة هنا مجانية ولا تخصم أي قطعة.');}
+  (function mountQuickFx(){var chips=$('#stage .gt-chips');if(!chips)return;var btn=document.createElement('button');btn.type='button';btn.id='khFxQuick';btn.className='gt-chip';btn.textContent='✦ مؤثراتي';btn.setAttribute('aria-label','مؤثراتي — إرسال مؤثر إلى لاعب');btn.onclick=function(){if(window.gameMode==='online'&&window.onlinePhase!=='playing'){toast('المؤثرات متاحة أثناء الماتش');return;}openQuickFx();};chips.appendChild(btn);})();
   // The native tutorial engine remains unchanged. Put its existing
   // instructions into the layout, never over the cards and never behind the HUD.
   (function dockTutorial(){
@@ -731,7 +787,7 @@
     new MutationObserver(update).observe(score,{attributes:true,attributeFilter:['hidden']});
     update();
   })();
-  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&previewLayer){e.stopPropagation();closeEffectPreview();}},true);
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&(previewLayer||quickFx)){e.stopPropagation();closeEffectPreview();closeQuickFx();}},true);
 
   /* ---------- hooks ---------- */
   document.addEventListener('click', function (e) {

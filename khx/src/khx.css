@@ -631,3 +631,25 @@ body.tut-on #stage .arena{min-height:0}
 @media(max-height:620px){body.tut-on #stage #khTutorialDock .tut-coach{max-height:27dvh}body.tut-on #stage #khTutorialDock .tut-coach-head{display:none}body.tut-on #stage #khTutorialDock .tut-coach-text{font-size:12px}body.tut-on #stage .seat-top{margin-top:0!important}}
 /* Defensive only — the old feature overlay no longer opens in staging. */
 html[data-app="a21"] #tourneyOverlay #khCoinChip{display:none!important}
+
+/* v149 cinematic premium effects and accessible match shortcut */
+.kh-premium-canvas{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
+#khFxQuick{cursor:pointer;min-height:30px;padding:4px 9px!important;background:linear-gradient(150deg,#fae5a0,#d69a35 58%,#985018)!important;color:#321a06!important;border:1px solid #ffe19b!important;font:900 12px/1.2 inherit;white-space:nowrap;box-shadow:0 2px 8px #0007}
+body.tut-on #khFxQuick{display:none!important}
+#khQuickFx .kh-preview-panel{width:min(100%,440px);max-height:calc(100dvh - 24px);overflow:auto;padding:14px;background:linear-gradient(160deg,#51351f,#1b100b);border:2px solid #d9aa59;border-radius:20px;box-shadow:0 12px 40px #000a;color:#fff0d1}
+#khQuickFx header{display:flex;align-items:center;justify-content:space-between;font-size:21px}
+#khQuickFx .kh-preview-close{font-size:25px;min-width:44px;background:#654323;border:1px solid #f1c16b;border-radius:10px;color:#fff0d1}
+.kh-quick-targets{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 12px}
+.kh-quick-targets button{flex:1;min-width:70px;padding:8px;border:1px solid #b18b4c;border-radius:10px;color:#f7e3b5;background:#122c22;font-weight:800}
+.kh-quick-targets button[aria-pressed="true"]{background:linear-gradient(#ffe5a5,#c88b25);color:#331b0a;border-color:#ffe5a5}
+.kh-quick-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.kh-quick-item{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:94px;border:1px solid #c89851;border-radius:12px;background:radial-gradient(ellipse at 50% 20%,#284936,#13241e);color:#fff0cd;padding:6px 3px;font:inherit;font-size:12px;text-align:center}
+.kh-quick-item img{width:46px;height:46px;object-fit:contain;filter:drop-shadow(0 3px 5px #0007)}
+.kh-quick-item small{color:#f5cf74;font-size:10px;font-weight:800}
+.kh-quick-item:disabled{opacity:.42}
+#khQuickFxNote{font-size:12px;text-align:center;color:#ffe4a0;margin:10px 0 0}
+#khQuickFx{position:fixed;inset:0;z-index:100006;display:grid;place-items:center;padding:12px;box-sizing:border-box;background:rgba(12,8,5,.82);direction:rtl;color:#fff1cb;font-family:inherit}
+#khQuickFx .kh-preview-panel{box-sizing:border-box}
+#khQuickFx button{cursor:pointer}
+#khQuickFx button:disabled{cursor:not-allowed}
+#khFxQuick{font-family:inherit;font-size:12px;font-weight:900;line-height:1.2}
