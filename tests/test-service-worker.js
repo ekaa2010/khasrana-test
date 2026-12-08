@@ -25,7 +25,7 @@ const caches={
   match:async req=>{for(const n of stores.keys()){const hit=await bucket(n).match(req);if(hit)return hit;}}
 };
 vm.runInNewContext(fs.readFileSync(source,"utf8"),{
-  URL,Response,caches,self:{location:{origin},registration:{scope},addEventListener:(name,fn)=>handlers[name]=fn,skipWaiting(){},clients:{claim(){}}},
+  URL,Request,Response,caches,self:{location:{origin},registration:{scope},addEventListener:(name,fn)=>handlers[name]=fn,skipWaiting(){},clients:{claim(){}}},
   fetch:async()=>{if(offline)throw Error("offline");return new Response(remote.body,{status:remote.status,headers:{"Content-Type":remote.type}});},
 });
 async function fire(name) {
