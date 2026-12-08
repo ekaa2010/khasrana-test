@@ -26,7 +26,7 @@
         if (location.protocol === "https:"){
           var _cspMeta = document.createElement("meta");
           _cspMeta.httpEquiv = "Content-Security-Policy";
-          _cspMeta.content = "default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://*.supabase.co https://*.googleusercontent.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://khasrana-server.onrender.com wss://khasrana-server-staging.onrender.com https://khasrana.metered.live https://accounts.google.com https://ekaa2010.github.io; media-src 'self' data: blob:; frame-src https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'";
+          _cspMeta.content = "default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://*.supabase.co https://*.googleusercontent.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://khasrana-server.onrender.com wss://khasrana-server-staging.onrender.com https://khasrana.metered.live https://accounts.google.com https://ekaa2010.github.io; media-src 'self' data: blob:; frame-src 'self' https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'";
           document.head.appendChild(_cspMeta);
         }
       } catch (e) {}
@@ -19372,7 +19372,7 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
        rules) and sends each player only his own hand. */
     var ONLINE_SERVER = "wss://khasrana-server-staging.onrender.com";
     var gameMode = "cpu";              // "cpu" | "online"
-    var ws = null, wsIntentionalClose = false;
+    var ws = null, wsIntentionalClose = false, onlineStateReady = false;
     var onlineSize = 2;                // room size chosen on the online screen
     var onlineListed = true;           // new room is public (listed) by default
     var roomsOpen = false, roomsTimer = null;   // open-rooms list screen + its 4s auto-refresh
@@ -19488,18 +19488,39 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
     function wsSend(obj){ if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); }
 
     function onlineConnect(sendMsg){
+      // V155: callbacks belong to the socket that created them. An old
+      // close/open/message may arrive after a retry or deliberate leave.
+      onlineStateReady = false;
+      var old = ws; ws = null;
+      if (old){ try { old.close(); } catch(e){} }
       wsIntentionalClose = false;
-      try { ws = new WebSocket(ONLINE_SERVER); }
+      var socket;
+      try { socket = new WebSocket(ONLINE_SERVER); ws = socket; }
       catch(e){ onlineConnectFailed(); return; }
-      ws.onopen = function(){ if (sendMsg) wsSend(sendMsg); };
-      ws.onmessage = function(ev){
+      // A half-open socket or a server that never answers must not keep
+      // the reconnect loop waiting forever. Allow a cold Render start.
+      var firstReply = setTimeout(function(){
+        if (ws === socket){ try { socket.close(); } catch(e){} }
+      }, 45000);
+      socket.onopen = function(){
+        if (ws !== socket || wsIntentionalClose) return;
+        if (sendMsg) wsSend(sendMsg);
+      };
+      socket.onmessage = function(ev){
+        if (ws !== socket || wsIntentionalClose) return;
         var m = null;
         try { m = JSON.parse(ev.data); } catch(e){ return; }
-        if (m) onlineOnMessage(m);
+        if (m){
+          if (m.t === "joined" || m.t === "lobby" || m.t === "state" || m.t === "rooms" || m.t === "error") clearTimeout(firstReply);
+          onlineOnMessage(m);
+        }
       };
-      ws.onerror = function(){ /* onclose follows and handles it */ };
-      ws.onclose = function(){
-        if (wsIntentionalClose) return;
+      socket.onerror = function(){ /* onclose follows and handles it */ };
+      socket.onclose = function(){
+        clearTimeout(firstReply);
+        if (ws !== socket || wsIntentionalClose) return;
+        onlineStateReady = false;
+        if (gameMode === "online" && O && O.phase === "playing"){ stopTurnTimer(); updateOnlineActions(); }
         if (restoringRoom){ scheduleRestoreRetry(); return; }
         if (roomCode && roomToken && onlinePhase !== "idle"){
           /* v93: waiting in the lobby (the match has not started) — the
@@ -19564,8 +19585,7 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
         if (ws && (ws.readyState === 0 || ws.readyState === 1)) return;
         reconnectTries++;
         if (reconnectTries > 30){
-          stopReconnect();
-          banner("الاتصال قطع ومش عارفين نرجع للسيرفر — ارجع للقائمة الرئيسية وحاول تاني.", "forced-b");
+          finishRecoveryFailure("الاتصال قطع ومش عارفين نرجع للسيرفر — غرفتك محفوظة، جرّب تاني.", true);
           return;
         }
         var saved = null;
@@ -19575,8 +19595,27 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
         if (!code || !token){ stopReconnect(); return; }
         onlineConnect({ t: "rejoin", code: code, token: token });
       };
-      attempt();
       reconnectTimer = setInterval(attempt, 3000);
+      attempt();
+    }
+    function finishRecoveryFailure(txt, preserve){
+      var lastRoom = savedRoomGet();
+      var saved = preserve ? lastRoom : null;
+      // Do not send a leave to a socket whose rejoin was rejected (or
+      // whose connection is uncertain). Clean up only our local session.
+      wsIntentionalClose = true;
+      if (ws){ var dead = ws; ws = null; try { dead.close(); } catch(e){} }
+      leaveOnlineRoom();
+      if (saved) lsSet("khasrana_room", JSON.stringify(saved));
+      hideModal(); hideBanner();
+      $("startMenu").classList.add("show");
+      showOnlineSetup();
+      // The hub's error paragraph lives in the code/create pane, not
+      // on the hub home. Reuse the code pane so feedback is visible.
+      hubShowTab("code");
+      if (lastRoom) $("joinCode").value = lastRoom.code;
+      paintCodeCells();
+      setOnlineErr(txt);
     }
     function stopReconnect(){
       reconnecting = false;
@@ -19595,6 +19634,9 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
       return null;
     }
     function doRejoin(saved){
+      hubShowTab("code");
+      $("joinCode").value = saved.code;
+      paintCodeCells();
       restoreSaved = saved;
       restoringRoom = true;
       restoreTries = 0;
@@ -19618,11 +19660,7 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
       if (!restoringRoom || restoreTimer) return;
       restoreTries++;
       if (restoreTries > 25){
-        stopRestore();
-        onlinePhase = "idle";
-        setOnlineBusy(null);
-        setOnlineStatus("");
-        setOnlineErr("السيرفر مش بيرد دلوقتي — غرفتك محفوظة، ادخل أونلاين وجرّب تاني كمان شوية");
+        finishRecoveryFailure("السيرفر مش بيرد دلوقتي — غرفتك محفوظة، جرّب تاني كمان شوية", true);
         return;
       }
       restoreTimer = setTimeout(function(){
@@ -19734,6 +19772,7 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
     }
 
     function leaveOnlineRoom(){
+      onlineStateReady = false;
       voiceTeardown();   // voice dies with the room: peers closed, mic stopped
       if (typeof rtSetPresence === "function") rtSetPresence("online", "");
       stopReconnect();
@@ -19777,6 +19816,7 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
       } else if (m.t === "rtc"){
         onRtcMessage(m.from, m.data);
       } else if (m.t === "joined"){
+        onlineStateReady = false;
         closeRoomsList();
         roomCode = m.code; mySeat = m.seat; roomToken = m.token;
         resetMyCap();
@@ -19803,6 +19843,7 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
         $("lobbyCode").textContent = roomCode || "------";
         refreshRoomUI();
       } else if (m.t === "lobby"){
+        onlineStateReady = false;
         stopTurnTimer();
         voiceNoteMembership(m.seats);
         if (typeof m.host === "number") roomHost = m.host;
@@ -19813,6 +19854,7 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
         closeRoomsList();
         var prevOFloor = (O && O.floor) ? O.floor : [];   // floor before this state — trackMyCap diffs it against the new one
         O = m;
+        onlineStateReady = true;
         voiceNoteMembership(m.players);
         if (typeof m.host === "number") roomHost = m.host;
         if (typeof m.target === "number" && m.target > 0) roomTarget = m.target;   // state payloads carry the room's target too (v53)
@@ -19858,20 +19900,17 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
         // show the local system line in the chat panel, not a toast.
         if (m.code === "chat-blocked"){ showChatBlockedNotice(true); return; }
         var txt = m.error || "حصل خطأ من السيرفر";
-        if (restoringRoom){
-          // v79: the server JUDGED the rejoin and refused it — the room
-          // is gone, the token is dead, or the match is over. Only now
-          // is the saved room dropped; the player lands on the online
-          // screen with the server's own reason in front of him.
-          stopRestore();
-          lsDel("khasrana_room");
-          onlinePhase = "idle";
-          frInviteAfterJoin = null;
-          setOnlineStatus("");
-          setOnlineBusy(null);
-          $("startMenu").classList.add("show");
-          showOnlineSetup();
-          setOnlineErr(txt);
+        // V155: boot restore AND mid-game reconnect handle a definitive
+        // rejection identically. No ghost room, stuck retry or stale hand.
+        if ((restoringRoom || reconnecting || roomCode) &&
+            (m.code === "no-room" || m.code === "no-seat")){
+          finishRecoveryFailure(txt, false);
+          return;
+        }
+        if (restoringRoom || reconnecting){
+          // Other errors are not evidence that the reserved seat is gone.
+          // End this attempt without discarding the token; retry on close.
+          if (ws){ try { ws.close(); } catch(e){} }
           return;
         }
         if (onlinePhase === "connecting") frInviteAfterJoin = null;   // a refused create/join kills a parked «العب» invite too
@@ -20622,7 +20661,7 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
       if (roomSize === 3) return off === 1 ? "top" : "left";
       return off === 1 ? "left" : (off === 2 ? "top" : "right");
     }
-    function myTurnOnline(){ return !!(O && O.phase === "playing" && O.turn === mySeat); }
+    function myTurnOnline(){ return !!(onlineStateReady && ws && ws.readyState === 1 && O && O.phase === "playing" && O.turn === mySeat); }
 
     /* v78: the name a seat is SHOWN by — always the name the room
        state carries for THAT seat (lobby seats / state players), never
@@ -20916,6 +20955,10 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
       sugBtn.style.display = ""; confBtn.style.display = "none"; cancBtn.style.display = "none";
       sugBtn.disabled = true;
       if (!O || O.phase !== "playing"){ hint.textContent = "استنى…"; return; }
+      if (!onlineStateReady || !ws || ws.readyState !== 1){
+        hint.textContent = "الاتصال قطع… بنحاول نرجع";
+        return;
+      }
       if (!myTurnOnline()){
         suggestMode = false;
         var tp = O.players[O.turn];
@@ -27214,7 +27257,7 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
        path NEVER reloads the page (see the download-button handler):
        a failure shows the progress screen's error state with a retry
        button instead of silently restarting the app. */
-    var APP_VERSION = 147;
+    var APP_VERSION = 155;
     /* Every user-visible «current version» text is derived from
        APP_VERSION here (not hard-coded in the markup), so bumping the
        number above can never leave a stale version behind again: the
@@ -27889,7 +27932,7 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
       if (rtWs && (rtWs.readyState === 0 || rtWs.readyState === 1)) return;
       var ws;
       try {
-        ws = new WebSocket("wss://ooyloaobatemfguiwyew.supabase.co/realtime/v1/websocket?apikey=" + SB_KEY + "&vsn=1.0.0");
+        ws = new WebSocket("wss://mmunbtxyttpywkqidrhn.supabase.co/realtime/v1/websocket?apikey=" + SB_KEY + "&vsn=1.0.0");
       } catch(e){ rtScheduleReconnect(); return; }
       rtWs = ws;
       ws.onopen = function(){
@@ -30904,9 +30947,9 @@ window.addEventListener("load", function(){
   }, 2600);
 });
 </script>
-<link rel="stylesheet" href="khx/src/khx.css?rev=152">
-<script src="khx/src/khx.js?rev=152"></script>
-<script src="khx/catalog.js?rev=152"></script>
-<script src="khx-adapter.js?rev=152"></script>
+<link rel="stylesheet" href="khx/src/khx.css?rev=154">
+<script src="khx/src/khx.js?rev=154"></script>
+<script src="khx/catalog.js?rev=154"></script>
+<script src="khx-adapter.js?rev=154"></script>
 </body>
 </html>
