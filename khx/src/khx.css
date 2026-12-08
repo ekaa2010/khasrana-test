@@ -417,8 +417,8 @@ html[data-app="a21"] #matchPanel.khx-native-result .mp-score-card{display:grid!i
 #matchPanel.khx-native-result .mp-score-card .mp-score-badge{grid-column:3;grid-row:2;font-size:10px;white-space:nowrap;}
 html[data-app="a21"] #matchPanel.khx-native-result[data-rv6-mode="cpu"] .mp-btns{display:flex!important;flex-direction:row!important;direction:rtl;gap:6px;}
 html[data-app="a21"] #matchPanel.khx-native-result[data-rv6-mode="cpu"] .mp-btns .btn{flex:1;min-height:0!important;aspect-ratio:185/50;width:auto!important;padding:0!important;color:transparent!important;border:0!important;box-shadow:none!important;background-size:100% 100%!important;background-position:center!important;background-repeat:no-repeat!important;}
-html[data-app="a21"] #matchPanel.khx-native-result[data-rv6-mode="cpu"] #matchAgainBtn{background-image:url('../assets/approved-v146/result-replay.webp')!important;}
-html[data-app="a21"] #matchPanel.khx-native-result[data-rv6-mode="cpu"] #matchExitBtn{background-image:url('../assets/approved-v146/result-home.webp')!important;}
+html[data-app="a21"] #matchPanel.khx-native-result[data-rv6-mode="cpu"] #matchAgainBtn{background:url('../assets/approved-v146/result-replay.webp') center/100% 100% no-repeat!important;}
+html[data-app="a21"] #matchPanel.khx-native-result[data-rv6-mode="cpu"] #matchExitBtn{background:url('../assets/approved-v146/result-home.webp') center/100% 100% no-repeat!important;}
 .khx .wallet-balance.exact-balance b{width:34%;font-size:min(10.6cqw,calc(42cqw / var(--balance-chars,3)),50px);}
 .khx .owner-daily .daily-button{left:29%;width:62%;top:60%;height:28%;border-radius:20cqw;background:linear-gradient(180deg,#105a3b,#063f27 56%,#03241a);}
 @media(max-width:599px){html[data-app="a21"] #startHome .home-wrap{width:100%;}}
