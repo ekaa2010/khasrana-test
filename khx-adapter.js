@@ -23,9 +23,25 @@
   var ASSET_BASE = new URL('khx/assets/', document.baseURI).href;
 
   function $(s, r) { return (r || document).querySelector(s); }
-  function session() { try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (/^sb-.*-auth-token$/.test(k)) { var v = JSON.parse(localStorage.getItem(k)); if (v && v.access_token) return v; } } } catch (e) {} return null; }
-  function myUid() { var s = session(); return (window.me && me.uid) || (s && s.user && s.user.id) || null; }
-  function myName() { return (window.me && (me.username || me.name)) || 'لاعب'; }
+  // The actual v145 app uses its own GoTrue session, not an sb-* SDK key.
+  // A signed-out native session must never fall back to another cached account.
+  function session() {
+    try {
+      if (typeof window.acctAuthToken === 'function') {
+        var live = window.acctSession;
+        var token = window.acctAuthToken();
+        return live && live.uid && token ? { uid: live.uid, guest: !!live.guest, access_token: token } : null;
+      }
+      var s = JSON.parse(localStorage.getItem('khasrana_session') || 'null');
+      return s && s.uid && s.access_token ? { uid: s.uid, guest: !!s.guest, access_token: s.access_token } : null;
+    } catch (e) { return null; }
+  }
+  function myUid() { var s = session(); return s && s.uid || null; }
+  function myName() {
+    var p = window.acctProfile;
+    return p && (p.display_name || p.username) || (window.me && (me.username || me.name)) || 'لاعب';
+  }
+  function sessionKey() { var s = session(); return s ? s.uid + ':' + Number(s.guest) : ''; }
   function toast(msg) { var t = $('#khxToast'); if (!t) { t = document.createElement('div'); t.id = 'khxToast'; t.style.cssText = 'position:fixed;left:50%;bottom:96px;transform:translateX(-50%) translateY(20px);background:#2b1a10;color:#f3e2b3;border:1px solid #c9a227;border-radius:999px;padding:9px 18px;font-size:14px;z-index:99999;opacity:0;pointer-events:none;transition:.25s'; document.body.appendChild(t); } t.textContent = msg; t.style.opacity = '1'; t.style.transform = 'translateX(-50%)'; clearTimeout(t._h); t._h = setTimeout(function () { t.style.opacity = '0'; }, 2600); }
 
   function req(type, fields) {
@@ -123,7 +139,7 @@
     return {
       demo: false, route: route || 'store',
       player: { name: myName(), avatar: 'avatars/avatar-' + ui.avatar, frame: frameNow() },
-      balance: r.coins, level: r.level, xp: r.xp % 100, xpGoal: 100,
+      balance: r.coins, balanceKnown: !!raw, level: r.level, xp: r.xp % 100, xpGoal: 100,
       stats: { wins: r.wins, played: r.played, rate: r.played ? Math.round(100 * r.wins / r.played) : 0 },
       effects: CAT.fx.map(function (f) { return { id: f.sku, name: f.name, price: f.price, asset: f.art, kind: 'use' }; }),
       inventory: r.inventory, missions: missions, ledger: r.ledger,
@@ -152,15 +168,31 @@
         { asset: 'props/mission-scroll', name: 'العب أول ماتش أونلاين', done: Math.min(1, r.played), total: 1 }
       ],
       game: {},
-      shopEnabled: true, billingEnabled: false, royalEnabled: true,
-      dailyEnabled: true, drawEnabled: true, tournamentEnabled: true,
+      shopEnabled: lastSnapOk, billingEnabled: false, royalEnabled: lastSnapOk,
+      dailyEnabled: lastSnapOk, drawEnabled: lastSnapOk, tournamentEnabled: lastSnapOk,
       notice: ''
     };
   }
 
-  var lastSnapOk = false;
+  var lastSnapOk = false, activeSessionKey = null, refreshPromise = null, refreshKey = null;
+  function reconcileAuth() {
+    var key = sessionKey();
+    if (activeSessionKey === key) return false;
+    activeSessionKey = key;
+    raw = null; tnyList = []; tnyHall = null; lbRows = []; tnyDetail = null;
+    lastSnapOk = false; lastLevel = null; ui.tournamentId = null;
+    ui.buyIntent = null; ui.buyEvent = null;
+    paintChip();
+    return true;
+  }
   function refreshAll() {
-    return Promise.all([econ('snapshot'), tny('list'), tny('hall'), tny('leaderboard'), econ('missions')]).then(function (rs) {
+    reconcileAuth();
+    var key = sessionKey();
+    if (!key) return Promise.resolve({ ok: false, error: 'NO_SESSION' });
+    if (refreshPromise && refreshKey === key) return refreshPromise;
+    refreshKey = key;
+    var promise = Promise.all([econ('snapshot'), tny('list'), tny('hall'), tny('leaderboard'), econ('missions')]).then(function (rs) {
+      if (key !== sessionKey() || key !== activeSessionKey) return { ok: false, error: 'SESSION_CHANGED' };
       lastSnapOk = !!rs[0].ok;
       if (rs[0].ok) raw = normalize(rs[0].snapshot);
       if (rs[4].ok && raw) raw.missionsRaw = rs[4].missions;
@@ -169,7 +201,9 @@
       if (rs[3].ok) lbRows = rs[3].rows || [];
       paintChip();
       return rs[0];
-    });
+    }).finally(function () { if (refreshPromise === promise) { refreshPromise = null; refreshKey = null; } });
+    refreshPromise = promise;
+    return promise;
   }
   function refreshDetail() {
     if (!ui.tournamentId) return Promise.resolve();
@@ -190,30 +224,37 @@
     var h = $('#khxHost');
     if (!h) {
       h = document.createElement('div'); h.id = 'khxHost';
-      h.style.cssText = 'position:fixed;inset:0;margin-inline:auto;width:100%;max-width:480px;z-index:99990;background:#17100b;display:none';
+      h.style.cssText = 'position:fixed;inset:0;z-index:99990;display:none';
       document.body.appendChild(h);
     }
     return h;
   }
-  var builtForRoute = null;
+  var builtForRoute = null, openTicket = 0;
   function openExt(route) {
-    var h = extHost(); h.style.display = 'block';
-    refreshAll().then(function () {
-      var st = buildState(route || 'store');
-      builtForRoute = st.route;
-      view = window.KHVisual.mount(h, { state: st, assetBase: ASSET_BASE, onAction: onAction, onRender: function (s) {
-        if (!view) return;
-        view._route = s.route;
-        // list/history content is filtered per route+tab at build time, and
-        // khx navigates internally — rebuild locally when landing on them
-        if ((s.route === 'tournament-list' || s.route === 'tournament-history') && builtForRoute !== s.route) { builtForRoute = s.route; setSt({}); }
-      } });
-      view._route = st.route;
-      if (!session()) setSt({ notice: 'إنت داخل كضيف — سجّل دخول بحسابك عشان تستخدم المتجر والمحفظة والبطولات' });
-      else if (!lastSnapOk) setSt({ notice: 'مفيش اتصال بالسيرفر — البيانات المعروضة قديمة، جرّب تاني بعد شوية' });
+    reconcileAuth();
+    var h = extHost(), ticket = ++openTicket;
+    if (view) { view.destroy(); view = null; }
+    h.style.display = 'flex';
+    var st = buildState(route || 'store');
+    st.notice = session() ? 'جاري تحديث بيانات الحساب…' : 'سجّل دخول بحسابك عشان تستخدم المتجر والمحفظة والبطولات';
+    builtForRoute = st.route;
+    view = window.KHVisual.mount(h, { state: st, assetBase: ASSET_BASE, onAction: onAction, onRender: function (s) {
+      if (!view) return;
+      view._route = s.route;
+      if ((s.route === 'tournament-list' || s.route === 'tournament-history') && builtForRoute !== s.route) { builtForRoute = s.route; setSt({}); }
+    } });
+    view._route = st.route;
+    refreshAll().then(function (r) {
+      if (!view || ticket !== openTicket) return;
+      var currentRoute = view._route || st.route;
+      if (currentRoute === 'tournament-overview' && !ui.tournamentId) {
+        var selected = tnyList.find(function(t){return t.kind === 'prince';}) || tnyList[0];
+        if (selected) {ui.tournamentId=selected.id; refreshDetail().then(function(){if(view&&ticket===openTicket&&view._route==='tournament-overview')setSt({});});}
+      }
+      setSt({ notice: !session() ? st.notice : !r.ok ? errText(r.error) : '' });
     });
   }
-  function closeExt() { if (ui.royalQueued) { ui.royalQueued = false; clearTimeout(royalPoll); tny('royal_cancel'); } if (view) { view.destroy(); view = null; } var h = $('#khxHost'); if (h) h.style.display = 'none'; }
+  function closeExt() { ++openTicket; if (ui.royalQueued) { ui.royalQueued = false; clearTimeout(royalPoll); tny('royal_cancel'); } if (view) { view.destroy(); view = null; } var h = $('#khxHost'); if (h) h.style.display = 'none'; }
   // Anchor scenes to the real existing table, without replacing seats or cards.
   var sceneTimer = null;
   function sceneHost() {
@@ -225,7 +266,7 @@
   function fitScene(h) {
     var table = $('#stage .table3d'), r = table && table.getBoundingClientRect();
     if (r && r.width > 0 && r.height > 0) {
-      h.style.left = r.left + 'px'; h.style.top = r.top + 'px';
+      h.style.marginLeft = '0'; h.style.left = r.left + 'px'; h.style.top = r.top + 'px';
       h.style.width = r.width + 'px'; h.style.height = r.height + 'px';
     } else {
       h.style.left = '50%'; h.style.top = '12%'; h.style.width = 'min(94vw,440px)';
@@ -414,8 +455,16 @@
 
   /* ---------- home coin chip (same placement as v143) ---------- */
   function paintChip() {
-    var chip = $('#khCoinChip'); if (!chip || !raw) return;
-    chip.innerHTML = '<img src="khx/assets/royal/coin-stack.webp" style="width:15px;height:15px;vertical-align:-3px" alt=""> ' + Number(raw.coins || 0).toLocaleString('en');
+    var chip = $('#khCoinChip');
+    if (chip) {
+      chip.textContent = raw ? '' : '—';
+      if (raw) {
+        var img = document.createElement('img'); img.src=ASSET_BASE+'royal/coin-stack.webp'; img.alt=''; img.style.cssText='width:15px;height:15px;vertical-align:-3px';
+        chip.appendChild(img); chip.appendChild(document.createTextNode(' '+Number(raw.coins || 0).toLocaleString('en')));
+      }
+    }
+    var daily = $('#khDailyMissionStatus');
+    if (daily) daily.textContent = raw && raw.dailyClaimed ? 'تم الاستلام اليوم ✓' : 'مكافأة الدخول اليومي';
   }
   function mountChip() {
     var top = document.querySelector('.home-top');
@@ -423,11 +472,21 @@
     if (!top || !prof || $('#khCoinChip')) return;
     var chip = document.createElement('button'); chip.type = 'button'; chip.id = 'khCoinChip';
     chip.style.cssText = 'position:absolute;top:7px;inset-inline-end:10px;z-index:5;background:rgba(0,0,0,.35);border:1px solid #c9a227;color:#f3e2b3;border-radius:999px;padding:1px 8px;font-size:12px;cursor:pointer;white-space:nowrap';
-    chip.textContent = '…';
+    chip.textContent = '—';
+    chip.setAttribute('aria-label','المحفظة ورصيد الكوينز');
     chip.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); openExt('wallet'); }, true);
     if (getComputedStyle(prof).position === 'static') prof.style.position = 'relative';
     prof.appendChild(chip);
-    refreshAll();
+    paintChip();
+  }
+  function mountDaily() {
+    var leader = $('#homeLeaderBtn');
+    if (!leader || !leader.parentElement || $('#khDailyMission')) return;
+    var daily = document.createElement('button'); daily.type='button';daily.id='khDailyMission';
+    daily.innerHTML='<img alt="" src="'+ASSET_BASE+'props/mission-scroll.webp"><span class="mission-text"><b>المهمة اليومية</b><small id="khDailyMissionStatus">مكافأة الدخول اليومي</small></span><span class="mission-chevron" aria-hidden="true">‹</span>';
+    daily.addEventListener('click',function(){openExt('missions');});
+    leader.parentElement.insertBefore(daily,leader);
+    paintChip();
   }
 
   /* ---------- hooks ---------- */
@@ -435,10 +494,11 @@
     var b = e.target.closest && e.target.closest('#homeStoreBtn,#storeBtn,#homeTourneyBtn,#tourneyBtn,[data-act="tourney"]');
     if (!b) return;
     e.preventDefault(); e.stopPropagation();
-    openExt(b.id === 'homeTourneyBtn' || b.id === 'tourneyBtn' || b.dataset.act === 'tourney' ? 'tournament-list' : 'store');
+    openExt(b.id === 'homeTourneyBtn' || b.id === 'tourneyBtn' || b.dataset.act === 'tourney' ? 'tournament-overview' : 'store');
   }, true);
   setInterval(function () {
-    mountChip();
+    mountChip(); mountDaily();
+    if (reconcileAuth()) { refreshAll().then(function(){if(view)setSt({notice:session()?'':'سجّل دخولك الأول'});}); }
     if (raw) {
       if (lastLevel == null) { lastLevel = raw.level; return; }
       if (raw.level > lastLevel) { if ($('#matchPanel.show')) return; lastLevel = raw.level; showScene('level-up', 3200); }
@@ -483,4 +543,5 @@
   window.KHX = { open: openExt, close: closeExt, refresh: refreshAll, scene: showScene, _view: function () { return view; },
     _go: function (id, route) { ui.tournamentId = id; return refreshDetail().then(function () { if (view) { view.navigate(route); setSt({ tournamentId: id }); } }); } };
 })();
+
 
