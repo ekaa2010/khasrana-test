@@ -2,12 +2,8 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const adapter=fs.readFileSync(path.join(__dirname,'../khx-adapter.js'),'utf8');
 const css=fs.readFileSync(path.join(__dirname,'../khx/src/khx.css'),'utf8');
-const mount=adapter.slice(adapter.indexOf('(function mountQuickFx()'),adapter.indexOf('// The native tutorial engine'));
-assert.match(mount,/\$\('#stage \.gt-spacer'\)/);
-assert.match(mount,/rail\.removeAttribute\('aria-hidden'\)/);
-assert.match(mount,/rail\.appendChild\(btn\)/);
-assert.doesNotMatch(mount,/\.gt-chips|chips\.appendChild/);
-assert.match(css,/#khFxQuick\{\s*position:fixed;top:62px;right:8px/);
-assert.match(css,/width:48px;height:44px;min-width:48px;min-height:44px/);
-assert.match(css,/body\.tut-on #khFxQuick\{display:none!important\}/);
-console.log('PASS v150 shortcut uses the existing right HUD rail, out of the central header flow, with 44px touch height and tutorial guard.');
+assert.doesNotMatch(adapter,/mountQuickFx|khFxQuick|khQuickFx/);
+assert.doesNotMatch(css,/#khFxQuick|#khQuickFx/);
+assert.match(adapter,/window\.plOpen=function\(\)/);
+assert.match(adapter,/window\.fxSend=function\(id\)\{sendPaidFx\(id,window\.plTarget\);\};/);
+console.log('PASS v151 removes the table shortcut entirely and retains native target profile selection.');

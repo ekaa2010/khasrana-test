@@ -601,12 +601,21 @@ html[data-app="a21"] #matchPanel.khx-native-result[data-rv6-mode="cpu"] .mp-btns
 .kh-fx-art-impact{position:absolute;font-size:38px;translate:-50% -50%;pointer-events:none;animation:khFxImpact .75s ease-out forwards}
 @keyframes khFxImpact{0%{opacity:0;scale:.5}35%{opacity:1;scale:1.2}100%{opacity:0;scale:1.5}}
 .kh-preview-buttons{display:flex;gap:8px}.kh-preview-buttons button{flex:1}
-#plFxGrid{grid-template-columns:repeat(3,minmax(0,1fr))}
-#plFxGrid .kh-paid-effect{min-width:0;padding:5px;min-height:88px}
-#plFxGrid .kh-paid-effect img{width:46px;height:46px;object-fit:contain}
-#plFxGrid .kh-paid-effect:disabled{opacity:.48;cursor:not-allowed}
-#plFxGrid .kh-fx-quantity{color:#f8dba5;font-size:11px;line-height:1.2;text-align:center}
-#khFxInventoryLink{margin:10px auto 0;width:100%}
+/* v151: paid reactions stay in the native opponent profile. */
+#plFxGrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+#plFxGrid .kh-paid-effect{min-width:0;display:flex;flex-direction:column;border:1px solid rgba(255,255,255,.24);border-radius:12px;overflow:hidden;background:linear-gradient(165deg,rgba(255,255,255,.07),rgba(0,0,0,.12));box-shadow:0 3px 8px #0003}
+#plFxGrid .kh-fx-send{border:0;border-radius:0;box-shadow:none;background:none;min-width:0;min-height:116px;width:100%;padding:5px 2px;gap:3px;color:inherit;flex:1}
+#plFxGrid .kh-fx-send img{width:42px;height:42px;object-fit:contain;filter:drop-shadow(0 2px 5px #0005)}
+#plFxGrid .kh-fx-send .fx-lab{font-size:11px;font-weight:900;line-height:1.2;text-align:center;white-space:normal;overflow-wrap:anywhere}
+#plFxGrid .kh-fx-price{font-size:10px;color:var(--kh-text,#ffe5aa);font-weight:800;white-space:nowrap}
+#plFxGrid .kh-fx-quantity{font-size:11px;font-weight:800;color:var(--kh-text,#f8dba5);text-align:center}
+#plFxGrid .kh-fx-action{font-size:10px;font-weight:900;color:#baf8cf}
+#plFxGrid .kh-fx-send:disabled{cursor:not-allowed;opacity:.78}
+#plFxGrid .kh-fx-send:disabled img{opacity:.56;filter:grayscale(.28)}
+#plFxGrid .kh-fx-send:disabled .kh-fx-action{color:var(--kh-text,#e0d4c3);opacity:.75}
+#plFxGrid .kh-fx-buy{min-height:32px;width:100%;border:0;border-top:1px solid #ffffff28;border-radius:0;background:var(--kh-primary,linear-gradient(#f4d075,#bc8435));color:var(--kh-primary-ink,#321a06);font:inherit;font-size:11px;font-weight:900;cursor:pointer}
+#plFxGrid .kh-fx-buy:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:350px){#plFxGrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 #khTutorialDock[hidden]{display:none!important}
 body.tut-on #stage .game-top,body.tut-on #stage>.actions{display:none!important}
 body.tut-on #stage #khTutorialDock{position:relative;display:flex;flex:0 0 auto;flex-direction:column;gap:4px;margin:0 0 6px;z-index:9;min-width:0;max-width:100%}
@@ -632,41 +641,19 @@ body.tut-on #stage .arena{min-height:0}
 /* Defensive only — the old feature overlay no longer opens in staging. */
 html[data-app="a21"] #tourneyOverlay #khCoinChip{display:none!important}
 
-/* v149 cinematic premium effects and accessible match shortcut */
+/* Shared cinematic compositor. */
 .kh-premium-canvas{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
-body.tut-on #khFxQuick{display:none!important}
-#khQuickFx .kh-preview-panel{width:min(100%,440px);max-height:calc(100dvh - 24px);overflow:auto;padding:14px;background:linear-gradient(160deg,#51351f,#1b100b);border:2px solid #d9aa59;border-radius:20px;box-shadow:0 12px 40px #000a;color:#fff0d1}
-#khQuickFx header{display:flex;align-items:center;justify-content:space-between;font-size:21px}
-#khQuickFx .kh-preview-close{font-size:25px;min-width:44px;background:#654323;border:1px solid #f1c16b;border-radius:10px;color:#fff0d1}
-.kh-quick-targets{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 12px}
-.kh-quick-targets button{flex:1;min-width:70px;padding:8px;border:1px solid #b18b4c;border-radius:10px;color:#f7e3b5;background:#122c22;font-weight:800}
-.kh-quick-targets button[aria-pressed="true"]{background:linear-gradient(#ffe5a5,#c88b25);color:#331b0a;border-color:#ffe5a5}
-.kh-quick-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
-.kh-quick-item{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:94px;border:1px solid #c89851;border-radius:12px;background:radial-gradient(ellipse at 50% 20%,#284936,#13241e);color:#fff0cd;padding:6px 3px;font:inherit;font-size:12px;text-align:center}
-.kh-quick-item img{width:46px;height:46px;object-fit:contain;filter:drop-shadow(0 3px 5px #0007)}
-.kh-quick-item small{color:#f5cf74;font-size:10px;font-weight:800}
-.kh-quick-item:disabled{opacity:.42}
-#khQuickFxNote{font-size:12px;text-align:center;color:#ffe4a0;margin:10px 0 0}
-#khQuickFx{position:fixed;inset:0;z-index:100006;display:grid;place-items:center;padding:12px;box-sizing:border-box;background:rgba(12,8,5,.82);direction:rtl;color:#fff1cb;font-family:inherit}
-#khQuickFx .kh-preview-panel{box-sizing:border-box}
-#khQuickFx button{cursor:pointer}
-#khQuickFx button:disabled{cursor:not-allowed}
-
-/* v150: the reaction shortcut lives under the fixed menu, in the empty
-   right-hand rail. It takes no space in the central stats/seat layout. */
-#khFxQuick{
-  position:fixed;top:62px;right:8px;left:auto;z-index:8;
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
-  width:48px;height:44px;min-width:48px;min-height:44px;margin:0;padding:2px!important;
-  box-sizing:border-box;border:1px solid #e8c17c;border-radius:12px;
-  background:var(--kh-primary,linear-gradient(150deg,#fae5a0,#d69a35 58%,#985018));
-  color:var(--kh-primary-ink,#321a06);box-shadow:0 2px 8px #0006;
-  font-family:inherit;line-height:1.05;cursor:pointer;white-space:nowrap;direction:rtl;
-}
-#khFxQuick .kh-fx-quick-icon{font-size:18px;line-height:1}
-#khFxQuick .kh-fx-quick-label{font-size:9.5px;font-weight:900;line-height:1.2}
-#khFxQuick:active{filter:brightness(.9)}
-@media(max-height:420px) and (orientation:landscape){
-  #khFxQuick{top:10px;right:62px;z-index:8}
-}
-body.tut-on #khFxQuick{display:none!important}
+/* One purchase confirmation, without leaving the selected player's profile. */
+#khFxPurchase{position:fixed;inset:0;z-index:100006;display:grid;place-items:center;padding:12px;box-sizing:border-box;background:#0a0807c9;direction:rtl;font-family:inherit}
+#khFxPurchase .kh-fx-buy-panel{box-sizing:border-box;width:min(100%,380px);max-height:calc(100dvh - 24px);overflow:auto;padding:16px;background:var(--kh-panel,linear-gradient(160deg,#51351f,#1b100b));border:1.5px solid #d9aa59;border-radius:20px;box-shadow:0 12px 40px #000a;color:var(--kh-text,#fff0d1);text-align:center}
+#khFxPurchase header{display:flex;align-items:center;justify-content:space-between;font-size:20px}
+#khFxPurchase h3{margin:6px 0;font-size:19px}
+#khFxPurchase .kh-fx-buy-art{display:block;width:90px;height:90px;object-fit:contain;margin:8px auto}
+#khFxPurchase p{margin:7px 0;font-size:13px;font-weight:700}
+#khFxPurchase .kh-fx-buy-total{font-size:17px;font-weight:900}
+#khFxPurchase button{font:inherit;font-weight:800;border-radius:10px;border:1px solid #d9aa59;cursor:pointer;min-height:42px;color:var(--kh-text,#fff0d1);background:rgba(255,255,255,.09);padding:5px 10px}
+#khFxPurchase button:disabled{opacity:.45;cursor:not-allowed}
+#khFxPurchase .kh-fx-buy-qty,#khFxPurchase .kh-fx-buy-actions{display:flex;gap:6px;margin:12px 0}
+#khFxPurchase .kh-fx-buy-qty button,#khFxPurchase .kh-fx-buy-actions button{flex:1}
+#khFxPurchase button[aria-pressed="true"],#khFxPurchase .kh-fx-buy-confirm{background:var(--kh-primary,linear-gradient(#ffe2a0,#bc8435));color:var(--kh-primary-ink,#321a06)}
+#khFxPurchase .kh-fx-buy-status{min-height:16px}

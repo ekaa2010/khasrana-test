@@ -21,6 +21,6 @@ for(const [w,h] of [[390,780],[320,220]])for(const sku of skuList){
 assert.equal(errs.length,0,JSON.stringify(errs));assert.ok(sounds.length>10);
 assert.ok(source.includes("playEffectArt($('#fxLayer'),sku,a,b,$('.table3d'))"));
 assert.ok(source.includes("playEffectArt(fx,sku,host.querySelector('.kh-preview-me')"));
-assert.ok(source.includes("btn.id='khFxQuick'"));
+assert.ok(source.includes("window.plOpen=function()"));
 assert.ok(source.includes("window.wsSend({t:'fx',fx:id,to:target.fxAbs,event:ev})"));
 console.log('PASS 10 premium scenes × 2 viewport sizes, visible pixels, no render errors, cleanup, shared preview/live route, direct match shortcut');
