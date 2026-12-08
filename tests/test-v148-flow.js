@@ -13,6 +13,6 @@ const adapter=fs.readFileSync(path.join(root,'khx-adapter.js'),'utf8');
 assert.ok(adapter.includes('#homeTourneyBtn,#hubTourneyBtn,#tourneyBtn'));
 assert.ok(adapter.includes("window.openTournament=function(){openExt('tournament-overview');}"));
 assert.ok(adapter.includes("refreshView('inventory', 'تم الشراء"));
-assert.ok(adapter.includes("window.wsSend({t:'fx',fx:id,to:target.fxAbs,event:ev})"));
+assert.ok(adapter.includes("window.wsSend({t:'fx',fx:id,to:target.fxAbs,event:ev,fxCatalogVersion:FX_CATALOG_VERSION})"));
 assert.ok(adapter.includes("dock.append(top,coach,score)"));
 console.log('PASS inventory routes, 10 preview actions, post-purchase route, unified entry, paid event and tutorial dock wiring');

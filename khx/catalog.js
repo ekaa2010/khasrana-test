@@ -52,12 +52,12 @@ window.KHM_CATALOG = {
 };
 
 // Original table reactions restored alongside the cinematic editions.
-// The existing consumable is a single paid entitlement, with two render styles.
-// Separate inventory SKUs require a staging DB catalog migration.
+// v153: each visual edition has a distinct paid stock SKU. Native rendering
+// uses renderSku only; never use renderSku to purchase or consume stock.
 (function(){
   var classic={dragon:'تنين ناري',wave:'موجة',tomato:'طماطم',bomb:'قنبلة',chicken:'فرخة',freeze:'تجميد',punch:'بوكس',hearts:'قلوب'};
   var old=window.KHM_CATALOG.fx.filter(function(f){return classic[f.sku];}).map(function(f){
-    return {sku:'classic_'+f.sku,stockSku:f.sku,name:classic[f.sku]+' (الأصلي)',price:f.price,art:f.art,edition:'classic'};
+    return {sku:'classic_'+f.sku,renderSku:f.sku,name:classic[f.sku]+' (الأصلي)',price:f.price,art:f.art,edition:'classic'};
   });
   window.KHM_CATALOG.fx.forEach(function(f){if(classic[f.sku])f.edition='cinematic';});
   window.KHM_CATALOG.fx.push.apply(window.KHM_CATALOG.fx,old);

@@ -22,5 +22,5 @@ assert.equal(errs.length,0,JSON.stringify(errs));assert.ok(sounds.length>10);
 assert.ok(source.includes("playEffectArt($('#fxLayer'),sku,a,b,$('.table3d'))"));
 assert.ok(source.includes("playEffectArt(fx,sku,host.querySelector('.kh-preview-me')"));
 assert.ok(source.includes("window.plOpen=function()"));
-assert.ok(source.includes("window.wsSend({t:'fx',fx:id,to:target.fxAbs,event:ev})"));
+assert.ok(source.includes("window.wsSend({t:'fx',fx:id,to:target.fxAbs,event:ev,fxCatalogVersion:FX_CATALOG_VERSION})"));
 console.log('PASS 10 premium scenes × 2 viewport sizes, visible pixels, no render errors, cleanup, shared preview/live route, direct match shortcut');
