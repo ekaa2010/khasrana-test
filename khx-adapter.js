@@ -268,6 +268,7 @@
   }
   var builtForRoute = null, openTicket = 0;
   function openExt(route) {
+    closeEffectPreview();
     reconcileAuth();
     var h = extHost(), ticket = ++openTicket;
     if (view) { view.destroy(); view = null; }
@@ -340,7 +341,7 @@
     var nativeProfile = $('#homeProfileBtn');
     if (nativeProfile) new MutationObserver(syncActualProfile).observe(nativeProfile, {subtree:true,childList:true,attributes:true,characterData:true});
   }
-  function closeExt() { ++openTicket; if (ui.royalQueued) { ui.royalQueued = false; clearTimeout(royalPoll); tny('royal_cancel'); } if (view) { view.destroy(); view = null; } var h = $('#khxHost'); if (h) h.style.display = 'none'; }
+  function closeExt() { closeEffectPreview(); ++openTicket; if (ui.royalQueued) { ui.royalQueued = false; clearTimeout(royalPoll); tny('royal_cancel'); } if (view) { view.destroy(); view = null; } var h = $('#khxHost'); if (h) h.style.display = 'none'; }
   // Anchor scenes to the real existing table, without replacing seats or cards.
   var sceneTimer = null;
   function sceneHost() {
@@ -454,7 +455,8 @@
       case 'bracket-round': ui.bracketRound = Math.max(0, Number(value) || 0); ui.bracketGroup = 0; setSt({}); return;
       case 'bracket-group': ui.bracketGroup = Math.max(0, Number(value) || 0); setSt({}); return;
       case 'qty': ui.quantity = Number(value) || 1; setSt({ quantity: ui.quantity, purchaseQuote: quoteFor(ui.selectedEffect, ui.quantity) }); return;
-      case 'product': case 'effect-preview':
+      case 'effect-preview': openEffectPreview(value); return;
+      case 'product':
         ui.selectedEffect = value; ui.quantity = 1;
         if (view) view.navigate('effect-detail');
         setSt({ selectedEffect: value, quantity: 1, purchaseQuote: quoteFor(value, 1) }); return;
@@ -467,7 +469,7 @@
         if (ui.buyIntent !== intent) { ui.buyIntent = intent; ui.buyEvent = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) { var r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16); }); }
         econ('buy', { sku: ui.selectedEffect, qty: ui.quantity, event: ui.buyEvent }).then(function (r) {
           done();
-          if (r.ok) { raw = normalize(r.snapshot) || raw; ui.buyIntent = null; refreshView('store', 'تم الشراء بنجاح'); }
+          if (r.ok) { raw = normalize(r.snapshot) || raw; ui.buyIntent = null; refreshView('inventory', 'تم الشراء ✓ — جرّب المؤثر مجانًا هنا'); }
           else setSt({ notice: errText(r.error) });
         });
       }); return;
@@ -554,7 +556,7 @@
         if (navigator.clipboard && code) navigator.clipboard.writeText(code).catch(function () {});
         setSt({ notice: code ? ('كود الدعوة: ' + code) : 'البطولات الرسمية من غير كود دعوة' }); return;
       }
-      case 'tutorial-next': setSt({ notice: 'التعليم الكامل جوه اللعبة من زرار «إزاي تلعب»' }); return;
+      case 'tutorial-next': closeExt(); if(typeof window.tutStart==='function')window.tutStart(); return;
       case 'native': {
         closeExt();
         var nativeIds={cpu:'#playCpuBtn',online:'#onlineBtn',friends:'#homeFriendsNavBtn',settings:'#homeGearBtn',invites:'#homeNotifInvites','friends-requests':'#homeNotifFriends',profile:'#homeProfileBtn'};
@@ -617,13 +619,128 @@
     paintChip();
   }
 
+
+  /* v148: a free, isolated animated shop preview and server-confirmed use. */
+  var previewLayer = null, previewTimer = null, fxPending = null;
+  function effect(sku) { return CAT.fx.find(function(f){return f.sku===sku;}); }
+  function wireFxName(sku){return sku==='chicken'?'chickenfly':sku;}
+  function stock(sku){return lastSnapOk&&raw?Math.max(0,Number(raw.inventory[sku])||0):null;}
+  function eventId(){return window.crypto&&crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,function(c){var n=Math.random()*16|0;return (c==='x'?n:n&3|8).toString(16);});}
+  function playEffectArt(host,sku,from,to) {
+    var f=effect(sku); if(!f||!host||!from||!to)return;
+    var a=from.getBoundingClientRect(),b=to.getBoundingClientRect(),h=host.getBoundingClientRect();
+    var x=a.left+a.width/2-h.left,y=a.top+a.height/2-h.top,tx=b.left+b.width/2-h.left,ty=b.top+b.height/2-h.top;
+    var art=document.createElement('img');art.className='kh-fx-art-flight';art.src=ASSET_BASE+f.art+'.webp';art.alt='';host.appendChild(art);
+    var reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var size=Math.min(170,Math.max(66,h.width*.32));art.style.width=size+'px';art.style.height=size+'px';
+    var spin={dragon:18,bomb:360,punch:0,wave:0,chicken:-20,tomato:140,freeze:0,hearts:12,laugh:0,shock:0}[sku]||0;
+    var desc={dragon:'🔥',bomb:'💥',punch:'⭐',wave:'💧',chicken:'🐔',tomato:'🍅',freeze:'❄️',hearts:'💗',laugh:'😂',shock:'⚡'}[sku];
+    var duration=reduced?150:sku==='dragon'?1550:950;
+    function t(px,py,scale,r){return 'translate('+px+'px,'+py+'px) translate(-50%,-50%) scale('+scale+') rotate('+r+'deg)';}
+    var frames=[{transform:t(x,y,.45,0),opacity:0},{transform:t(x*.65+tx*.35,y*.65+ty*.35-26,1.0,spin*.3),opacity:1,offset:.38},{transform:t(tx,ty,1.1,spin),opacity:1,offset:.77},{transform:t(tx,ty,.6,spin),opacity:0}];
+    if(art.animate)art.animate(frames,{duration:duration,easing:'ease-in-out',fill:'forwards'});else art.style.transform=t(tx,ty,1,0);
+    setTimeout(function(){
+      if(!host.isConnected||!art.isConnected)return;
+      var impact=document.createElement('span');impact.className='kh-fx-art-impact';impact.textContent=desc;impact.style.left=tx+'px';impact.style.top=ty+'px';host.appendChild(impact);
+      if(to.animate&&!reduced)to.animate([{transform:'scale(1)'},{transform:'scale(1.12) rotate(-5deg)'},{transform:'scale(1)'}],{duration:340});
+      setTimeout(function(){impact.remove();},750);
+    }, Math.round(duration*.72));
+    setTimeout(function(){art.remove();},duration+120);
+  }
+  function closeEffectPreview(){
+    clearTimeout(previewTimer);previewTimer=null;
+    if(previewLayer){previewLayer.remove();previewLayer=null;}
+  }
+  function openEffectPreview(sku){
+    var f=effect(sku);if(!f)return;closeEffectPreview();
+    var host=document.createElement('div');host.id='khEffectPreview';host.className='kh-effect-preview';host.setAttribute('role','dialog');host.setAttribute('aria-modal','true');host.setAttribute('aria-label','معاينة '+f.name);
+    host.innerHTML='<div class="kh-preview-panel"><header><b></b><button type="button" class="kh-preview-close" aria-label="إغلاق">×</button></header><p>تجربة مجانية — لا تخصم كوينز ولا تستهلك أي قطعة</p><div class="kh-preview-table"><div class="kh-preview-opponent">👤<small>الخصم</small></div><div class="kh-preview-cards">♠ ♦ ♣</div><div class="kh-preview-me">👤<small>أنت</small></div><div class="kh-preview-fx"></div></div><p class="kh-preview-stock"></p><div class="kh-preview-buttons"><button type="button" class="kh-preview-again">▶ جرّب تاني</button><button type="button" class="kh-preview-done">رجوع</button></div></div>';
+    host.querySelector('header b').textContent=f.name;
+    var n=stock(sku);host.querySelector('.kh-preview-stock').textContent=(n===null?'':('في مقتنياتك: '+n+' · '))+'داخل المباراة اضغط على صورة الخصم لاستخدام المؤثر.';
+    var launch=function(){var fx=host.querySelector('.kh-preview-fx');fx.replaceChildren();playEffectArt(fx,sku,host.querySelector('.kh-preview-me'),host.querySelector('.kh-preview-opponent'));};
+    host.querySelector('.kh-preview-close').onclick=closeEffectPreview;host.querySelector('.kh-preview-done').onclick=closeEffectPreview;host.querySelector('.kh-preview-again').onclick=launch;
+    host.addEventListener('click',function(e){if(e.target===host)closeEffectPreview();});document.body.appendChild(host);previewLayer=host;host.querySelector('.kh-preview-again').focus();
+    previewTimer=setTimeout(launch,160);
+  }
+  function refreshFxStock(){
+    if(!session())return Promise.resolve(false);
+    var key=sessionKey();
+    return econ('snapshot').then(function(r){if(key!==sessionKey())return false;lastSnapOk=!!r.ok;if(r.ok)raw=normalize(r.snapshot);paintChip();if(view)setSt({});return !!r.ok;});
+  }
+  function fxNote(msg){var n=$('#plFxNote');if(n)n.textContent=msg;}
+  function renderPaidPicker(){
+    var grid=$('#plFxGrid'),box=$('#plFxBox');if(!grid||!box||box.hidden)return;
+    var online=window.gameMode==='online';grid.replaceChildren();
+    CAT.fx.forEach(function(f){
+      var n=stock(f.sku),btn=document.createElement('button');btn.type='button';btn.className='fx-pick kh-paid-effect';btn.dataset.sku=f.sku;
+      var img=document.createElement('img');img.src=ASSET_BASE+f.art+'.webp';img.alt='';var label=document.createElement('span');label.className='fx-lab';label.textContent=f.name;
+      var qty=document.createElement('small');qty.className='kh-fx-quantity';qty.textContent=online?(n===null?'…':n>0?'متبقي '+n:'غير متاح'):'تجربة مجانية';
+      btn.append(img,label,qty);btn.disabled=online&&(n===null||n<=0||!!fxPending);btn.onclick=function(){window.fxSend(wireFxName(f.sku));};grid.appendChild(btn);
+    });
+    var title=box.querySelector('.pl-fx-title');if(title)title.textContent=online?'مؤثراتي — اضغط لإرسال قطعة':'جرّب المؤثرات على الكمبيوتر مجانًا';
+    var old=$('#khFxInventoryLink');if(!old){old=document.createElement('button');old.type='button';old.id='khFxInventoryLink';old.className='btn';old.textContent='مقتنياتي / تجربة المؤثرات';old.onclick=function(){window.plClose();openExt('inventory');};grid.after(old);}
+  }
+  var nativePlOpen=window.plOpen,nativeFxPlay=window.fxPlayScene,nativeMessage=window.onlineOnMessage;
+  if(typeof nativePlOpen==='function')window.plOpen=function(){
+    var result=nativePlOpen.apply(this,arguments);renderPaidPicker();
+    if(window.gameMode==='online'&&$('#plFxBox')&&!$('#plFxBox').hidden){fxNote('جاري تحديث مقتنياتك…');refreshFxStock().then(function(ok){if($('#playerOverlay.show')){renderPaidPicker();fxNote(ok?'كل إرسال يستخدم قطعة واحدة':'تعذر تحديث المقتنيات، جرّب تاني');}});}
+    return result;
+  };
+  if(typeof nativeFxPlay==='function')window.fxPlayScene=function(from,to,id){
+    if(id==='laugh'||id==='shock'){
+      var a=$('#seat-'+from+' .av-wrap'),b=$('#seat-'+to+' .av-wrap');if(a&&b)playEffectArt($('#fxLayer'),id,a,b);return;
+    }
+    return nativeFxPlay.apply(this,arguments);
+  };
+  window.fxSend=function(id){
+    var sku=id==='chickenfly'?'chicken':id,f=effect(sku),target=window.plTarget;
+    if(!f||!target||!target.fxOnTable)return;
+    if(window.gameMode==='cpu'){
+      if(!target.fxPos||target.fxCpuIdx<=0)return;window.plClose();window.ensureAudio();window.fxPlayScene('me',target.fxPos,id);return;
+    }
+    if(window.gameMode!=='online'||window.onlinePhase!=='playing'||!Number.isInteger(target.fxAbs)||target.fxAbs===window.mySeat||!window.ws||window.ws.readyState!==1){fxNote('المؤثرات تستخدم أثناء مباراة أونلاين متصلة');return;}
+    if(fxPending){fxNote('استنى تأكيد المؤثر السابق');return;}
+    if(!stock(sku)){fxNote('المؤثر مش موجود في مقتنياتك');return;}
+    var now=Date.now();if(now-window.fxLastSentAt<window.FX_COOLDOWN){fxNote('استنى شوية بين التفاعلات');return;}
+    var ev=eventId();window.fxLastSentAt=now;window.ensureAudio();
+    var pending={event:ev,fx:id,key:sessionKey()};fxPending=pending;
+    pending.timer=setTimeout(function(){if(fxPending===pending){fxPending=null;refreshFxStock().then(function(){renderPaidPicker();});toast('لم يصل تأكيد المؤثر — تحقق من مقتنياتك');}},12000);
+    window.wsSend({t:'fx',fx:id,to:target.fxAbs,event:ev});fxNote('جاري تأكيد الاستخدام…');renderPaidPicker();window.plClose();
+  };
+  if(typeof nativeMessage==='function')window.onlineOnMessage=function(m){
+    var pending=fxPending,matched=pending&&pending.key===sessionKey()&&m&&((m.t==='fx'&&m.from===window.mySeat&&m.event===pending.event)||(m.t==='fx-denied'&&(m.event===pending.event||(!m.event&&m.fx===pending.fx))));
+    if(matched){clearTimeout(pending.timer);fxPending=null;refreshFxStock().then(function(){renderPaidPicker();});toast(m.t==='fx'?'تم إرسال المؤثر ✓':'لم يتم إرسال المؤثر — تحقق من مقتنياتك');}
+    if(m&&m.t==='fx-denied')return;
+    return nativeMessage.apply(this,arguments);
+  };
+  // The native tutorial engine remains unchanged. Put its existing
+  // instructions into the layout, never over the cards and never behind the HUD.
+  (function dockTutorial(){
+    var stage=$('#stage'),layer=$('#tutLayer'),arena=stage&&stage.querySelector('.arena');
+    if(!stage||!layer||!arena)return;
+    var top=layer.querySelector('.tut-top'),coach=$('#tutCoach'),score=$('#tutScore');
+    if(!top||!coach||!score)return;
+    var dock=document.createElement('div');dock.id='khTutorialDock';dock.hidden=true;stage.insertBefore(dock,arena);
+    var original=[top,coach,score];
+    function update(){
+      var on=document.body.classList.contains('tut-on');
+      if(on){if(top.parentNode!==dock)dock.append(top,coach,score);dock.hidden=false;stage.classList.toggle('kh-tutorial-score',!score.hidden);}
+      else{if(top.parentNode===dock)original.forEach(function(el){layer.appendChild(el);});dock.hidden=true;stage.classList.remove('kh-tutorial-score');}
+    }
+    new MutationObserver(update).observe(document.body,{attributes:true,attributeFilter:['class']});
+    new MutationObserver(update).observe(score,{attributes:true,attributeFilter:['hidden']});
+    update();
+  })();
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&previewLayer){e.stopPropagation();closeEffectPreview();}},true);
+
   /* ---------- hooks ---------- */
   document.addEventListener('click', function (e) {
-    var b = e.target.closest && e.target.closest('#homeStoreBtn,#storeBtn,#homeTourneyBtn,#tourneyBtn,[data-act="tourney"]');
+    var b = e.target.closest && e.target.closest('#homeStoreBtn,#storeBtn,#homeTourneyBtn,#hubTourneyBtn,#tourneyBtn,[data-act="tourney"]');
     if (!b) return;
     e.preventDefault(); e.stopPropagation();
-    openExt(b.id === 'homeTourneyBtn' || b.id === 'tourneyBtn' || b.dataset.act === 'tourney' ? 'tournament-overview' : 'store');
+    openExt(b.id === 'homeTourneyBtn' || b.id === 'hubTourneyBtn' || b.id === 'tourneyBtn' || b.dataset.act === 'tourney' ? 'tournament-overview' : 'store');
   }, true);
+  window.openTournament=function(){openExt('tournament-overview');};
   mountChip(); mountDaily();
   setInterval(function () {
     mountChip(); mountDaily(); syncActualProfile();

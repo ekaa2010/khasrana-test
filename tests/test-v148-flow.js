@@ -1,0 +1,18 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path');
+const root=path.join(__dirname,'..'),viz=require('../khx/src/khx.js');
+let state=viz.makeDemo();state.demo=false;state.inventory={laugh:2,dragon:3};state.balanceKnown=true;state.shopEnabled=true;
+const render=r=>viz.render(r,state,id=>id+'.webp');
+const store=render('store'),inv=render('inventory'),detail=render('effect-detail');
+assert.ok(store.indexOf('kh-store-shortcuts')<store.indexOf('store-grid'));
+assert.equal((inv.match(/data-action="effect-preview"/g)||[]).length,10);
+assert.ok(inv.includes('data-value="laugh"')&&inv.includes('data-value="dragon"')&&inv.includes('جرّب مجانًا'));
+assert.ok(detail.includes('data-action="effect-preview"'));
+const adapter=fs.readFileSync(path.join(root,'khx-adapter.js'),'utf8');
+assert.ok(adapter.includes('#homeTourneyBtn,#hubTourneyBtn,#tourneyBtn'));
+assert.ok(adapter.includes("window.openTournament=function(){openExt('tournament-overview');}"));
+assert.ok(adapter.includes("refreshView('inventory', 'تم الشراء"));
+assert.ok(adapter.includes("window.wsSend({t:'fx',fx:id,to:target.fxAbs,event:ev})"));
+assert.ok(adapter.includes("dock.append(top,coach,score)"));
+console.log('PASS inventory routes, 10 preview actions, post-purchase route, unified entry, paid event and tutorial dock wiring');
