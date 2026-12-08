@@ -1,5 +1,5 @@
 /* Staging service worker — scope-safe on GitHub Pages project URLs. */
-var CACHE = 'khasrana-test-v149';
+var CACHE = 'khasrana-test-v150';
 var scope = self.registration.scope;
 var root = new URL('',scope).href;
 var index = new URL('index.html',scope).href;

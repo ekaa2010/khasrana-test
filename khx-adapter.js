@@ -768,7 +768,16 @@
     grid.replaceChildren();CAT.fx.slice().sort(function(a,b){return (stock(b.sku)||0)-(stock(a.sku)||0);}).forEach(function(f){var n=stock(f.sku),b=document.createElement('button');b.type='button';b.className='kh-quick-item';b.disabled=!quickTarget||online&&(quickLoading||!n||!!fxPending);var im=document.createElement('img');im.src=ASSET_BASE+f.art+'.webp';im.alt='';var name=document.createElement('b');name.textContent=f.name;var qty=document.createElement('small');qty.textContent=online?(n===null?'جاري التحديث':n?'إرسال · متبقي '+n:'غير متوفر'):'تجربة مجانية';b.append(im,name,qty);b.onclick=function(){var target=matchTargets().find(function(t){return t.fxPos===quickTarget;});if(target)sendPaidFx(wireFxName(f.sku),target);};grid.appendChild(b);});
   }
   function openQuickFx(){try{window.ensureAudio();}catch(e){}closeQuickFx();quickLoading=window.gameMode==='online';quickFx=document.createElement('div');quickFx.id='khQuickFx';quickFx.className='kh-effect-preview';quickFx.setAttribute('role','dialog');quickFx.setAttribute('aria-modal','true');quickFx.innerHTML='<div class="kh-preview-panel"><header><b>مؤثراتي</b><button type="button" class="kh-preview-close" aria-label="إغلاق">×</button></header><p>اختار الخصم والمؤثر</p><div class="kh-quick-targets"></div><div class="kh-quick-grid"></div><p id="khQuickFxNote" role="status"></p></div>';quickFx.querySelector('.kh-preview-close').onclick=closeQuickFx;quickFx.onclick=function(e){if(e.target===quickFx)closeQuickFx();};document.body.appendChild(quickFx);paintQuickFx();if(window.gameMode==='online'){fxNote('جاري تحديث مقتنياتك…');refreshFxStock().then(function(ok){if(quickFx){quickLoading=false;paintQuickFx();fxNote(ok?'كل إرسال يستخدم قطعة واحدة':'تعذر تحديث مقتنياتك. افتح المؤثرات مجددًا.');}});}else fxNote('التجربة هنا مجانية ولا تخصم أي قطعة.');}
-  (function mountQuickFx(){var chips=$('#stage .gt-chips');if(!chips)return;var btn=document.createElement('button');btn.type='button';btn.id='khFxQuick';btn.className='gt-chip';btn.textContent='✦ مؤثراتي';btn.setAttribute('aria-label','مؤثراتي — إرسال مؤثر إلى لاعب');btn.onclick=function(){if(window.gameMode==='online'&&window.onlinePhase!=='playing'){toast('المؤثرات متاحة أثناء الماتش');return;}openQuickFx();};chips.appendChild(btn);})();
+  (function mountQuickFx(){
+    // Reserve the existing right-side HUD rail; do not add a third chip to
+    // the central header (it wraps into the opponent's name on phones).
+    var rail=$('#stage .gt-spacer');if(!rail)return;rail.removeAttribute('aria-hidden');
+    var btn=document.createElement('button');btn.type='button';btn.id='khFxQuick';
+    btn.innerHTML='<span class="kh-fx-quick-icon" aria-hidden="true">✦</span><span class="kh-fx-quick-label">مؤثراتي</span>';
+    btn.setAttribute('aria-label','مؤثراتي — إرسال مؤثر إلى لاعب');
+    btn.onclick=function(){if(window.gameMode==='online'&&window.onlinePhase!=='playing'){toast('المؤثرات متاحة أثناء الماتش');return;}openQuickFx();};
+    rail.appendChild(btn);
+  })();
   // The native tutorial engine remains unchanged. Put its existing
   // instructions into the layout, never over the cards and never behind the HUD.
   (function dockTutorial(){
