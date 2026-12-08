@@ -12,4 +12,30 @@ test('root back closes extension; internal back retains prior screen',()=>{let e
 test('root home from any extension uses native exit',()=>{let event;const host={innerHTML:'',addEventListener(){},removeEventListener(){}};let v=K.mount(host,{state:{...live,route:'tournament-overview'},onAction:a=>event=a});v.navigate('home-additions');assert.equal(event.action,'exit');assert.equal(v.getState().route,'tournament-overview');v.destroy();});
 test('new reference assets all present and are WebP',()=>{const root=path.join(__dirname,'../assets/approved-v146');for(const file of fs.readdirSync(root)){let b=fs.readFileSync(path.join(root,file));assert.equal(b.toString('ascii',0,4),'RIFF');assert.equal(b.toString('ascii',8,12),'WEBP');}for(const a of assets)if(a.startsWith('approved-v146/'))assert.ok(fs.existsSync(path.join(__dirname,'../assets',a+'.webp')),a);let css=fs.readFileSync(path.join(__dirname,'../src/khx.css'),'utf8');for(const m of css.matchAll(/\.\.\/assets\/approved-v146\/([\w-]+\.webp)/g))assert.ok(fs.existsSync(path.join(root,m[1])),m[1]);});
 test('CPU result no unverified rewards are inserted',()=>{let h=render('match-win',{...live,game:{playerLoss:28,opponentLoss:52}});assert.ok(!h.includes('class="result-rewards"'));assert.match(h,/>28<\/b>/);assert.match(h,/>52<\/b>/);});
-console.log(`${pass}/9 PASS`);
+test('all live self-portraits share the native profile, never the old sample avatar',()=>{
+ const state={...live,player:{name:'راشد',avatar:'native:moalem',native:true},avatarCatalog:[{id:'moalem',name:'المعلم',avatar:'native:moalem',nativeId:'moalem'}],royalAvatarCatalog:[{id:'prince',name:'الأمير',avatar:'avatars/avatar-prince'}]};
+ for(const r of ['themes','avatars','memberships','profile','tournament-overview']){let h=render(r,state);assert.match(h,/actual-profile-avatar/);assert.doesNotMatch(h,/avatars\/avatar-turban\.webp/);}
+ const h=render('avatars',state);assert.match(h,/data-native-avatar="moalem"/);assert.match(h,/data-value="moalem" disabled>مفعّل/);assert.match(h,/معاينة فقط/);assert.doesNotMatch(h,/data-value="prince"/);
+ const photo=render('avatars',{...state,player:{name:'راشد',avatar:'native:photo',native:true}});assert.match(photo,/صورة حسابك الحالية/);assert.match(photo,/data-value="moalem" disabled/);
+ assert.match(render('store',state),/data-action="native" data-value="profile"/);
+});
+test('match start and rounds have no live prince artwork, final match retains both approved images',()=>{
+ for(const r of ['match-opening','round-result'])assert.doesNotMatch(render(r),/result-card|result-illustration/);
+ for(const r of ['match-win','match-defeat'])assert.match(render(r),new RegExp('locked/'+r+'\.webp'));
+ const adapter=fs.readFileSync(path.join(__dirname,'../../khx-adapter.js'),'utf8');
+ assert.doesNotMatch(adapter,/window\.startMatch\s*=|window\.showModal\s*=/);
+ assert.match(adapter,/route === 'match-opening' \|\| route === 'round-result'/);
+ assert.match(adapter,/window\.showMatchEnd = function/);
+});
+test('wallet button is a sibling of the profile and reads exact balance; profile has three reserved regions',()=>{
+ const adapter=fs.readFileSync(path.join(__dirname,'../../khx-adapter.js'),'utf8'),css=fs.readFileSync(path.join(__dirname,'../src/khx.css'),'utf8');
+ assert.match(adapter,/prof\.after\(chip\)/);assert.doesNotMatch(adapter,/prof\.appendChild\(chip\)/);assert.doesNotMatch(adapter,/localStorage\.getItem\('khx_avatar'\)/);assert.match(adapter,/Number\(raw\.coins \|\| 0\)\.toLocaleString\('en'\)/);
+ assert.match(css,/left:36%!important;right:auto!important;top:16%!important;width:21\.8%;height:68%/);
+ for(const [w,h] of [[320,512],[360,560],[390,705],[412,760],[480,870]]){
+   const ph=h*.065, left=w*.333, width=w*.651, x=w*.36, cw=w*.218;
+   assert.ok(x>=left && x+cw<=left+width);
+   assert.ok(.16*ph+.68*ph<ph);
+   assert.ok(x+cw<left+width*.382);
+ }
+});
+console.log(`${pass}/12 PASS`);

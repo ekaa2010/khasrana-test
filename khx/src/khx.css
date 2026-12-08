@@ -321,9 +321,6 @@ html[data-app="a21"] #startHome #homeLevel{top:36%;height:27%;font-size:2.7cqw;}
 html[data-app="a21"] #startHome #homeLevel::before{font-size:2.6cqw;}
 html[data-app="a21"] #startHome .home-progress{bottom:3%;left:42%;right:0;height:25%;}
 html[data-app="a21"] #startHome .home-progress-txt{font-size:2.55cqw;}
-html[data-app="a21"] #startHome #khCoinChip{left:4%!important;right:auto!important;top:19%!important;padding:1% 4%!important;font-size:3.5cqw!important;display:flex;align-items:center;justify-content:center;gap:4px;direction:ltr;border-color:#d8ae59!important;background:linear-gradient(180deg,#38200d,#160c05)!important;}
-html[data-app="a21"] #startHome #khCoinChip img{width:4.8cqw!important;height:4.8cqw!important;}
-html[data-app="a21"] #startHome #khCoinChip::after{content:"+";display:grid;place-items:center;background:linear-gradient(#ffe094,#e19524);color:#3e2209;border-radius:50%;width:4.2cqw;height:4.2cqw;font-size:3.5cqw;font-weight:900;}
 html[data-app="a21"] #startHome .ref-v2-home-stage .home-top :is(#homeGearBtn,#homeNotifInvites,#homeNotifFriends){top:21%!important;width:8.4%;height:65%;}
 html[data-app="a21"] #startHome #homeGearBtn{left:3%;}
 html[data-app="a21"] #startHome #homeNotifInvites{left:12.8%;}
@@ -422,3 +419,68 @@ html[data-app="a21"] #matchPanel.khx-native-result[data-rv6-mode="cpu"] #matchEx
 .khx .wallet-balance.exact-balance b{width:34%;font-size:min(10.6cqw,calc(42cqw / var(--balance-chars,3)),50px);}
 .khx .owner-daily .daily-button{left:29%;width:62%;top:60%;height:28%;border-radius:20cqw;background:linear-gradient(180deg,#105a3b,#063f27 56%,#03241a);}
 @media(max-width:599px){html[data-app="a21"] #startHome .home-wrap{width:100%;}}
+
+/* v146 mobile refinement: three independent regions, all contained by the
+   original profile frame. Wallet is a sibling action, not an invalid nested button. */
+html[data-app="a21"] #startHome .home-profile{overflow:hidden;box-sizing:border-box;}
+html[data-app="a21"] #startHome .home-profile .home-av{position:absolute;top:8%;right:1.8%;height:84%;width:auto;aspect-ratio:1;margin:0;box-sizing:border-box;}
+html[data-app="a21"] #startHome .home-profile .home-pinfo{position:absolute;left:38.2%;right:23%;top:6%;height:88%;width:auto;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:minmax(0,1fr) minmax(0,1fr) 23%;grid-template-areas:"name name" "title level" "progress progress";gap:1px;align-items:center;justify-items:center;overflow:hidden;}
+html[data-app="a21"] #startHome .home-profile #homeName{position:static;grid-area:name;width:100%;min-width:0;max-width:100%;font-size:min(3.35cqw,1.65dvh);line-height:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+html[data-app="a21"] #startHome .home-profile #homeTitle{position:static;grid-area:title;min-width:0;width:100%;max-width:100%;border:0;padding:0;font-size:min(2.15cqw,1.15dvh);line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+html[data-app="a21"] #startHome .home-profile #homeTitle[hidden]{display:none;}
+html[data-app="a21"] #startHome .home-profile #homeLevel{position:static;grid-area:level;min-width:0;width:auto;height:auto;min-height:0;gap:2px;line-height:1;font-size:min(2.65cqw,1.3dvh);}
+html[data-app="a21"] #startHome .home-profile #homeLevel::before{font-size:inherit;line-height:1;}
+html[data-app="a21"] #startHome .home-profile #homeTitle[hidden]+.home-level-row #homeLevel{grid-column:1/-1;}
+html[data-app="a21"] #startHome .home-profile .home-level-row{display:contents;}
+html[data-app="a21"] #startHome .home-profile .home-progress{position:relative;inset:auto;grid-area:progress;width:100%;max-width:100%;height:100%;min-height:0;box-sizing:border-box;margin:0;overflow:hidden;}
+html[data-app="a21"] #startHome .home-profile .home-progress-txt{font-size:min(2.3cqw,1.05dvh);line-height:1;}
+html[data-app="a21"] #startHome .home-top>#khCoinChip{
+  position:absolute;z-index:5;left:36%!important;right:auto!important;top:16%!important;width:21.8%;height:68%;min-width:0!important;min-height:0!important;max-width:none!important;max-height:100%;box-sizing:border-box;
+  padding:0 1.1cqw!important;margin:0;display:flex;flex-direction:row;align-items:center;justify-content:center;gap:.65cqw;direction:ltr;white-space:nowrap;overflow:hidden;line-height:1!important;
+  background:linear-gradient(180deg,#38200d,#160c05)!important;border:1px solid #d8ae59!important;border-radius:999px!important;box-shadow:none!important;color:#fff2d2;font-weight:800;
+  font-size:min(3.3cqw,calc(12.2cqw / var(--coin-chars,3)),1.8dvh)!important;transform:none;
+}
+html[data-app="a21"] #startHome .home-top>#khCoinChip::after{content:none!important;display:none!important;}
+html[data-app="a21"] #startHome .home-top>#khCoinChip img{width:min(4.1cqw,2.2dvh)!important;height:min(4.1cqw,2.2dvh)!important;flex:none;object-fit:contain;margin:0;}
+html[data-app="a21"] #startHome #khCoinChip .kh-coin-value{min-width:0;flex:0 1 auto;overflow:visible;font-variant-numeric:tabular-nums;line-height:1;}
+html[data-app="a21"] #startHome #khCoinChip .kh-coin-plus{width:min(3.9cqw,2.0dvh);height:min(3.9cqw,2.0dvh);flex:none;display:grid;place-items:center;border-radius:50%;font-size:min(3.4cqw,1.8dvh);line-height:1;font-weight:900;background:linear-gradient(#ffe094,#e19524);color:#3e2209;}
+html[data-app="a21"] #startHome #khCoinChip:focus-visible{outline:2px solid #fff3c0;outline-offset:-2px;}
+html[data-skin="a22"] #startHome .home-top>#khCoinChip{background:linear-gradient(180deg,#713249,#361321)!important;border-color:#f0b4c3!important;}
+html[data-skin="a23"] #startHome .home-top>#khCoinChip{background:linear-gradient(180deg,#1d5560,#092b34)!important;border-color:#f3cf82!important;}
+
+/* The visible native account picture is cloned into each self-portrait, also
+   supporting a real Google/uploaded photo; demo artwork never replaces it. */
+.khx :is(.actual-profile-avatar,.native-avatar-choice){border-radius:50%;overflow:hidden;display:grid;place-items:center;}
+.khx :is(.actual-profile-avatar,.native-avatar-choice)>.owner-native-avatar{
+  width:100%;height:100%;min-width:0;min-height:0;aspect-ratio:1;display:grid;place-items:center;
+  overflow:hidden;position:relative;box-sizing:border-box;border:1.5px solid #e4ba68;border-radius:50%;background-color:#0b4335;background-position:center;background-size:cover;background-repeat:no-repeat;
+}
+.khx .owner-native-avatar>svg,.khx .owner-native-avatar>img{display:block;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:cover;margin:0;}
+.khx .native-avatar-placeholder{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:#153b31;color:#f9df9e;border:1px solid #e4ba68;}
+
+/* Keep the final result inside the usable screen, with a flexible scroll body
+   and actual native controls always on-screen. No changes to deal/round state. */
+html[data-app="a21"] #matchPanel.khx-native-result{
+  box-sizing:border-box!important;position:fixed!important;inset:0!important;margin:auto!important;transform:none!important;
+  width:min(94vw,440px)!important;max-width:94vw!important;height:max-content!important;
+  max-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 16px)!important;
+  padding:clamp(7px,2.1vw,12px)!important;gap:4px!important;overflow:hidden!important;
+}
+html[data-app="a21"] #matchPanel.khx-native-result>.khx-native-illustration{display:block;flex:none;width:auto;max-width:100%;height:auto;max-height:min(32dvh,290px);object-fit:contain;margin:0 auto 2px;}
+html[data-app="a21"] #matchPanel.khx-native-result #matchPanelBody{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-inline:2px;scrollbar-width:thin;}
+html[data-app="a21"] #matchPanel.khx-native-result .winner-line{font-size:clamp(12px,3.55vw,16px);line-height:1.4;padding:5px 9px;margin:0 0 6px;}
+html[data-app="a21"] #matchPanel.khx-native-result .mp-score-cards{width:100%;margin:5px 0 4px;gap:4px!important;}
+html[data-app="a21"] #matchPanel.khx-native-result .mp-score-card{
+  min-height:36px!important;grid-template-columns:auto minmax(26px,.65fr) minmax(0,1fr) auto!important;grid-template-rows:auto!important;align-items:center!important;
+  gap:5px!important;padding:2px 6px!important;box-sizing:border-box!important;border-radius:999px!important;
+}
+html[data-app="a21"] #matchPanel.khx-native-result .mp-score-card .mp-score-name{font-size:clamp(12px,3.6vw,16px);}
+html[data-app="a21"] #matchPanel.khx-native-result .mp-score-card .mp-score-value{font-size:clamp(17px,5vw,23px)!important;line-height:1.2;}
+html[data-app="a21"] #matchPanel.khx-native-result .mp-score-card .mp-score-badge{grid-column:4;grid-row:1;min-width:0;font-size:10px;padding:2px 5px;}
+html[data-app="a21"] #matchPanel.khx-native-result .mp-detail summary{padding:4px 0;font-size:12px;}
+html[data-app="a21"] #matchPanel.khx-native-result .mp-btns{flex:none;padding-top:4px!important;gap:5px!important;}
+html[data-app="a21"] #matchPanel.khx-native-result[data-rv6-mode="cpu"] .mp-btns .btn{min-width:0!important;max-width:none!important;max-height:54px!important;min-height:30px!important;}
+@media(max-height:520px){
+  html[data-app="a21"] #matchPanel.khx-native-result>.khx-native-illustration{max-height:25dvh;}
+  html[data-app="a21"] #matchPanel.khx-native-result{max-height:calc(100dvh - 12px)!important;}
+}

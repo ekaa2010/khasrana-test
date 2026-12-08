@@ -15,7 +15,6 @@
   var ui = {
     selectedEffect: 'dragon', quantity: 1, tournamentId: null,
     form: { name: '', size: 8, visibility: 'private', date: '', time: '' },
-    avatar: localStorage.getItem('khx_avatar') || 'turban',
     shopTab: 'effects', tourTab: 'official', historyTab: 'current', rankTab: 'weekly'
   };
   // Absolute asset base: khx.css consumes var(--bg) URLs relative to the
@@ -38,8 +37,8 @@
   }
   function myUid() { var s = session(); return s && s.uid || null; }
   function myName() {
-    var p = window.acctProfile;
-    return p && (p.display_name || p.username) || (window.me && (me.username || me.name)) || 'لاعب';
+    var p = window.acctProfile, el = $('#homeName');
+    return el && el.textContent.trim() || p && (p.display_name || p.username) || (window.me && (me.username || me.name)) || 'لاعب';
   }
   function sessionKey() { var s = session(); return s ? s.uid + ':' + Number(s.guest) : ''; }
   function toast(msg) { var t = $('#khxToast'); if (!t) { t = document.createElement('div'); t.id = 'khxToast'; t.style.cssText = 'position:fixed;left:50%;bottom:96px;transform:translateX(-50%) translateY(20px);background:#2b1a10;color:#f3e2b3;border:1px solid #c9a227;border-radius:999px;padding:9px 18px;font-size:14px;z-index:99999;opacity:0;pointer-events:none;transition:.25s'; document.body.appendChild(t); } t.textContent = msg; t.style.opacity = '1'; t.style.transform = 'translateX(-50%)'; clearTimeout(t._h); t._h = setTimeout(function () { t.style.opacity = '0'; }, 2600); }
@@ -84,6 +83,23 @@
   /* ---------- snapshot -> KHVisual state ---------- */
   var AVATARS = [['turban', 'العمامة'], ['floral', 'الزهور'], ['fez', 'الطربوش'], ['blue', 'الأزرق'], ['cap', 'الكاب'], ['red', 'الأحمر'], ['elder', 'الكبير'], ['prince', 'الأمير']];
   var MISSIONS = [['daily_play3', 'العب 3 مباريات أونلاين'], ['daily_win2', 'اكسب مباراتين أونلاين'], ['weekly_play20', 'العب 20 ماتش أونلاين في الأسبوع']];
+  // The native account is the sole authority for the displayed identity.
+  function nativeAvatarKey() {
+    var av = $('#homeAvatar');
+    if (av && av.querySelector('img')) return 'native:photo';
+    var id = av && av.dataset.rv5Character;
+    if (!id) { try { id = typeof window.acctProfileAvatar === 'function' ? window.acctProfileAvatar() : window.myAvatar; } catch (e) {} }
+    return 'native:' + (id || 'moalem');
+  }
+  function nativeAvatarCatalog() {
+    return (Array.isArray(window.AVATARS) ? window.AVATARS : []).map(function (a) {
+      return { id: a.id, name: a.name, avatar: 'native:' + a.id, nativeId: a.id };
+    });
+  }
+  function nativeIdentitySignature() {
+    var av = $('#homeAvatar'), image = av && av.querySelector('img');
+    return [sessionKey(), myName(), nativeAvatarKey(), image && image.getAttribute('src') || '', av && av.className || ''].join('|');
+  }
   function skinNow() { var a = document.documentElement.getAttribute('data-skin'); return a === 'a22' ? 'rose-cafe' : a === 'a23' ? 'carnival' : 'cafe'; }
   function frameNow() { if (!raw) return 'avatars/frame-bronze'; return raw.plan === 'monthly' ? 'avatars/frame-monthly' : raw.plan === 'weekly' ? 'avatars/frame-weekly' : 'avatars/frame-bronze'; }
   function quoteFor(id, qty) {
@@ -138,7 +154,7 @@
     var myRank = 0; lbRows.forEach(function (x, i) { if ((x.user_id || x.uid) === myUid()) myRank = i + 1; });
     return {
       demo: false, route: route || 'store',
-      player: { name: myName(), avatar: 'avatars/avatar-' + ui.avatar, frame: frameNow() },
+      player: { name: myName(), avatar: nativeAvatarKey(), frame: frameNow(), native: true },
       balance: r.coins, balanceKnown: !!raw, level: r.level, xp: r.xp % 100, xpGoal: 100,
       stats: { wins: r.wins, played: r.played, rate: r.played ? Math.round(100 * r.wins / r.played) : 0 },
       effects: CAT.fx.map(function (f) { return { id: f.sku, name: f.name, price: f.price, asset: f.art, kind: 'use' }; }),
@@ -148,7 +164,8 @@
       purchaseQuote: quoteFor(ui.selectedEffect, ui.quantity),
       theme: skinNow(), enabledThemes: ['cafe', 'rose-cafe', 'carnival'],
       ownedLooks: r.owned,
-      avatarCatalog: AVATARS.map(function (a) { return { id: a[0], name: a[1], avatar: 'avatars/avatar-' + a[0] }; }),
+      avatarCatalog: nativeAvatarCatalog(),
+      royalAvatarCatalog: AVATARS.map(function (a) { return { id: a[0], name: a[1], avatar: 'avatars/avatar-' + a[0] }; }),
       tourneys: tourneys, tournamentId: ui.tournamentId,
       shopTab: ui.shopTab, inventoryTab: ui.inventoryTab, memberTab: ui.memberTab, tourTab: ui.tourTab, historyTab: ui.historyTab, rankTab: ui.rankTab,
       participants: parts, bracket: bracket,
@@ -255,12 +272,52 @@
       setSt({ notice: !session() ? st.notice : !r.ok ? errText(r.error) : '' });
     });
   }
+  var avatarCloneSerial = 0, lastIdentity = null;
+  function cloneNativeAvatar(actual, cssClass) {
+    var av = actual.cloneNode(true), ids = new Map(), prefix = 'khx-av-' + (++avatarCloneSerial) + '-';
+    av.removeAttribute('id');
+    // Native SVG uses ids for gradients: avoid duplicate IDs between visible screens.
+    av.querySelectorAll('[id]').forEach(function (node) { var old = node.id; ids.set(old, prefix + old); node.id = prefix + old; });
+    av.querySelectorAll('*').forEach(function (node) {
+      Array.from(node.attributes).forEach(function (attr) {
+        if (attr.name === 'id') return;
+        var value = attr.value;
+        ids.forEach(function (next, old) { value = value.split('url(#'+old+')').join('url(#'+next+')'); if (value === '#'+old) value = '#'+next; });
+        if (value !== attr.value) node.setAttribute(attr.name, value);
+      });
+    });
+    av.className = cssClass;
+    av.removeAttribute('style');
+    av.setAttribute('aria-hidden','true');
+    // Preserve native avatar art even if it is supplied by the home skin CSS.
+    var bg = getComputedStyle(actual).backgroundImage;
+    if (bg && bg !== 'none') av.style.backgroundImage = bg;
+    var originalArt = actual.querySelector('svg,img'), copyArt = av.querySelector('svg,img');
+    if (originalArt && copyArt && getComputedStyle(originalArt).opacity === '0') copyArt.style.opacity = '0';
+    return av;
+  }
   function paintActualProfile(host) {
-    var target=host&&host.querySelector('.owner-avatar'),actual=$('#homeAvatar');
-    if(!target||!actual)return;
-    var av=actual.cloneNode(true);av.removeAttribute('id');av.className='owner-native-avatar';
-    // Only the native game-rendered avatar is cloned; no server HTML injected.
-    target.replaceChildren(av);
+    var actual = $('#homeAvatar');
+    if (!host) return;
+    if (actual) host.querySelectorAll('.actual-profile-avatar').forEach(function (target) {
+      target.replaceChildren(cloneNativeAvatar(actual, 'owner-native-avatar'));
+    });
+    host.querySelectorAll('[data-native-avatar]').forEach(function(target) {
+      var id = target.dataset.nativeAvatar;
+      if (typeof window.paintAvatarEx !== 'function') return;
+      var av = document.createElement('span'); av.className = 'owner-native-avatar';
+      window.paintAvatarEx(av, id, null, '؟'); target.replaceChildren(av);
+    });
+    lastIdentity = nativeIdentitySignature();
+  }
+  // Account login/photo/character changes must appear in any open extension,
+  // without resetting the screen on every redundant native repaint.
+  function syncActualProfile() {
+    if (view && nativeIdentitySignature() !== lastIdentity) setSt({});
+  }
+  if (typeof MutationObserver === 'function') {
+    var nativeProfile = $('#homeProfileBtn');
+    if (nativeProfile) new MutationObserver(syncActualProfile).observe(nativeProfile, {subtree:true,childList:true,attributes:true,characterData:true});
   }
   function closeExt() { ++openTicket; if (ui.royalQueued) { ui.royalQueued = false; clearTimeout(royalPoll); tny('royal_cancel'); } if (view) { view.destroy(); view = null; } var h = $('#khxHost'); if (h) h.style.display = 'none'; }
   // Anchor scenes to the real existing table, without replacing seats or cards.
@@ -282,6 +339,8 @@
     }
   }
   function showScene(route, ms, patch) {
+    // No Prince artwork at match start or between rounds. Native deal/round flow owns these.
+    if (route === 'match-opening' || route === 'round-result') return;
     hideScene();
     var h = sceneHost(); fitScene(h); h.style.display = 'block';
     var st = Object.assign(buildState(route), patch || {});
@@ -348,7 +407,7 @@
       var seat=seatNames.find(function(k){var el=$('#name-'+k);return el&&el.textContent.trim()===name;});
       if(!seat&&panel.dataset.rv6Mode==='cpu'&&cards.length===2)seat=['me','top'][i];
       var a=seat&&$('#seat-'+seat+' .avatar');if(!a||card.querySelector('.khx-result-avatar'))return;
-      var copy=a.cloneNode(true);copy.removeAttribute('id');copy.className='khx-result-avatar';card.prepend(copy);
+      var copy=cloneNativeAvatar(a,'khx-result-avatar');card.prepend(copy);
     });
     image.src = ASSET_BASE + 'locked/' + route + '.webp';
   }
@@ -403,16 +462,15 @@
         setSt({ theme: skinNow(), notice: ok ? 'اتفعّل الثيم' : 'الثيم ده بيتبدل من إعدادات اللعبة' }); return;
       }
       case 'avatar': {
-        if (value === 'prince' && raw && raw.owned.indexOf('avatar_prince') < 0) {
-          guard(function (done) {
-            econ('buy', { sku: 'avatar_prince', qty: 1, event: (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'a0000000-0000-4000-8000-000000000001' }).then(function (r) {
-              done();
-              if (r.ok) { raw = normalize(r.snapshot) || raw; ui.avatar = 'prince'; localStorage.setItem('khx_avatar', 'prince'); refreshView('avatars', 'اشتريت أفاتار الأمير واتفعّل'); }
-              else setSt({ notice: errText(r.error) });
-            });
-          }); return;
-        }
-        ui.avatar = value; localStorage.setItem('khx_avatar', value); setSt({}); return;
+        // Reuse the actual game picker and existing account synchronization.
+        // No separate khx_avatar preference, no purchase of an unequippable avatar.
+        var allowed = nativeAvatarCatalog().some(function(a){return a.id===value;});
+        var nativeButton = allowed && Array.from(document.querySelectorAll('#avatarPicker [data-avatar]')).find(function(b){return b.dataset.avatar===value;});
+        if (!nativeButton) { setSt({notice:'الأفاتار الملكي للمعاينة فقط حتى ربطه بالحساب'}); return; }
+        if (nativeAvatarKey() === 'native:photo') { setSt({notice:'صورة حسابك هي الأساسية — غيّرها من حسابي'}); return; }
+        nativeButton.click();
+        if (typeof window.homePaintProfile === 'function') window.homePaintProfile();
+        setSt({notice:'جارٍ حفظ الشخصية في حسابك…'}); return;
       }
       case 'frame': setSt({ notice: 'الإطارات بتتفعّل مع العضوية أو الشراء من المتجر' }); return;
       case 'equip': setSt({ notice: 'المؤثرات بتُستخدم من جوه الماتش أثناء اللعب' }); return;
@@ -494,30 +552,30 @@
     toast('الماتش الملكي جاهز — كود الغرفة: ' + code);
   }
 
-  /* ---------- home coin chip (same placement as v143) ---------- */
+  /* ---------- independent wallet button inside the visual profile frame ---------- */
   function paintChip() {
     var chip = $('#khCoinChip');
     if (chip) {
-      chip.textContent = raw ? '' : '—';
-      if (raw) {
-        var img = document.createElement('img'); img.src=ASSET_BASE+'royal/coin-stack.webp'; img.alt=''; img.style.cssText='width:15px;height:15px;vertical-align:-3px';
-        chip.appendChild(img); chip.appendChild(document.createTextNode(' '+Number(raw.coins || 0).toLocaleString('en')));
-      }
+      var text = raw ? Number(raw.coins || 0).toLocaleString('en') : '—';
+      chip.style.setProperty('--coin-chars', String(Math.max(3,text.length)));
+      var number = chip.querySelector('.kh-coin-value');
+      if (number) number.textContent = text;
+      chip.setAttribute('aria-label','المحفظة ورصيد الكوينز: ' + text);
     }
     var daily = $('#khDailyMissionStatus');
     if (daily) daily.textContent = raw && raw.dailyClaimed ? 'تم الاستلام اليوم ✓' : 'مكافأة الدخول اليومي';
   }
   function mountChip() {
-    var top = document.querySelector('.home-top');
-    var prof = document.querySelector('.home-profile');
+    var top = $('#startHome .home-top'), prof = $('#homeProfileBtn');
     if (!top || !prof || $('#khCoinChip')) return;
     var chip = document.createElement('button'); chip.type = 'button'; chip.id = 'khCoinChip';
-    chip.style.cssText = 'position:absolute;top:7px;inset-inline-end:10px;z-index:5;background:rgba(0,0,0,.35);border:1px solid #c9a227;color:#f3e2b3;border-radius:999px;padding:1px 8px;font-size:12px;cursor:pointer;white-space:nowrap';
-    chip.textContent = '—';
-    chip.setAttribute('aria-label','المحفظة ورصيد الكوينز');
+    var icon = document.createElement('img'); icon.src = ASSET_BASE+'royal/coin-stack.webp'; icon.alt = '';
+    var number = document.createElement('span'); number.className='kh-coin-value'; number.textContent='—';
+    var plus=document.createElement('span'); plus.className='kh-coin-plus'; plus.textContent='+';plus.setAttribute('aria-hidden','true');
+    chip.append(icon,number,plus);
     chip.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); openExt('wallet'); }, true);
-    if (getComputedStyle(prof).position === 'static') prof.style.position = 'relative';
-    prof.appendChild(chip);
+    // Sibling control — never nest a button within the profile button.
+    prof.after(chip);
     paintChip();
   }
   function mountDaily() {
@@ -538,8 +596,9 @@
     e.preventDefault(); e.stopPropagation();
     openExt(b.id === 'homeTourneyBtn' || b.id === 'tourneyBtn' || b.dataset.act === 'tourney' ? 'tournament-overview' : 'store');
   }, true);
+  mountChip(); mountDaily();
   setInterval(function () {
-    mountChip(); mountDaily();
+    mountChip(); mountDaily(); syncActualProfile();
     if (reconcileAuth()) { refreshAll().then(function(){if(view)setSt({notice:session()?'':'سجّل دخولك الأول'});}); }
     if (raw) {
       if (lastLevel == null) { lastLevel = raw.level; return; }
@@ -556,32 +615,8 @@
       return r;
     };
   }
-  var _showModal = window.showModal;
-  if (typeof _showModal === 'function') {
-    window.showModal = function (title, html, btnText, matchOver, winnerSeatPos) {
-      var result = _showModal.apply(this, arguments);
-      if (matchOver) return result;
-      var t = $('#modalTitle'), frame = t && t.parentElement;
-      if (!frame || !t) return result;
-      var old = frame.querySelector('.khx-round-illustration'); if (old) old.remove();
-      frame.classList.remove('khx-native-round');
-      if (String(title).indexOf('نهاية الجولة') !== -1) {
-        var img = document.createElement('img'); img.className = 'khx-round-illustration'; img.alt = 'نهاية الجولة';
-        img.onload = function () { if (!img.isConnected) return; frame.classList.add('khx-native-round'); };
-        img.onerror = function () { img.remove(); };
-        frame.insertBefore(img, t); img.src = ASSET_BASE + 'locked/round-result.webp';
-      }
-      return result;
-    };
-  }
-  var _start = window.startMatch;
-  if (typeof _start === 'function') {
-    window.startMatch = function () {
-      var r = _start.apply(this, arguments);
-      try { showScene('match-opening', 2400); } catch (e) {}
-      return r;
-    };
-  }
+  // The real startMatch/showModal remain untouched: dealing and round transitions
+  // are native. Prince artwork is applied only to the final match result above.
   window.KHX = { open: openExt, close: closeExt, refresh: refreshAll, scene: showScene, _view: function () { return view; },
     _go: function (id, route) { ui.tournamentId = id; return refreshDetail().then(function () { if (view) { view.navigate(route); setSt({ tournamentId: id }); } }); } };
 })();
