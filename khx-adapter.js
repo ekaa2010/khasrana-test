@@ -10,7 +10,7 @@
     ? 'wss://khasrana-server-staging.onrender.com' : 'ws://127.0.0.1:8905';
   var CAT = window.KHM_CATALOG;
   var raw = null;              // normalized economy snapshot
-  var tnyList = [], tnyHall = null, lbRows = [], tnyDetail = null;
+  var tnyList = [], tnyHistory = [], tnyHall = null, lbRows = [], tnyDetail = null;
   var view = null, sceneView = null, busy = false, lastLevel = null;
   var ui = {
     selectedEffect: 'dragon', quantity: 1, tournamentId: null,
@@ -66,7 +66,9 @@
     if (!s || typeof s !== 'object') return null;
     var earned = typeof s.royalEligible === 'number' ? s.royalEligible : (s.coins || 0);
     var inv = s.inventory || {};
-    var todayCairo = new Date(Date.now() + 2 * 3600 * 1000).toISOString().slice(0, 10);
+    var cairoDate = new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit'});
+    function dayKey(value){var d=new Date(value);return Number.isNaN(d.getTime())?'':cairoDate.format(d);}
+    var todayCairo = dayKey(Date.now());
     return {
       coins: s.coins || 0, earned: earned,
       xp: s.xp || 0, rank: s.rank || 0, wins: s.wins || 0, played: s.played || 0,
@@ -74,11 +76,11 @@
       inventory: inv, owned: PERMS.filter(function (k) { return inv[k] > 0; }),
       plan: s.plan || null, planUntil: s.planUntil || null, adfree: !!s.adfree,
       missionsRaw: s.missions || null,
-      dailyClaimed: (s.ledger || []).some(function (e) { return e.reason === 'daily' && String(e.created_at || '').slice(0, 10) === todayCairo; }),
+      dailyClaimed: (s.ledger || []).some(function (e) { return e.reason === 'daily' && dayKey(e.created_at) === todayCairo; }),
       ledger: (s.ledger || []).map(function (e) { return { name: reasonLabel(e.reason), delta: e.delta, date: String(e.created_at || '').slice(0, 10) }; })
     };
   }
-  function errText(e) { return { INSUFFICIENT_COINS: 'رصيدك مش كفاية', ALREADY_OWNED: 'عندك المنتج ده أصلًا', TIER_LOCKED: 'المستوى ده لسه مقفول عليك', MISSION_INCOMPLETE: 'المهمة لسه ما كملتش', NO_SESSION: 'سجّل دخولك الأول', ECONOMY_OFF: 'الاقتصاد مقفول دلوقتي', PRODUCT_NOT_ENABLED: 'المنتج ده مش مفعّل لسه', SERVER_EVIDENCE_REQUIRED: 'المكافأة دي بتتأكد من السيرفر', TOURNEY_OFF: 'البطولات مقفولة دلوقتي', TOURNEY_TEMPORARY: 'حصلت مشكلة مؤقتة — جرّب تاني', NOT_FOUND: 'مش موجودة', FULL: 'البطولة كملت', ALREADY_JOINED: 'إنت مشترك أصلًا', NOT_JOINED: 'إنت مش مشترك', BAD_STATE: 'الحالة ما تسمحش دلوقتي', NOT_ORGANIZER: 'المنظم بس يقدر يعمل كده', TIMEOUT: 'الاتصال بطيء — جرّب تاني', WS: 'مفيش اتصال بالسيرفر', CLOSED: 'الاتصال اتقطع — جرّب تاني' }[e] || ('حصلت مشكلة: ' + e); }
+  function errText(e) { return { INSUFFICIENT_COINS: 'رصيدك مش كفاية', ALREADY_OWNED: 'عندك المنتج ده أصلًا', TIER_LOCKED: 'المستوى ده لسه مقفول عليك', MISSION_INCOMPLETE: 'المهمة لسه ما كملتش', NO_SESSION: 'سجّل دخولك الأول', AUTH: 'جلسة الدخول انتهت — سجّل تاني', NOT_OPEN: 'البطولة مش مفتوحة للانضمام', NOT_IN: 'إنت مش مشارك في البطولة', TOO_FEW: 'لازم ينضم لاعبان على الأقل', ALREADY_DRAWN: 'القرعة اتسحبت بالفعل', BAD_SIZE: 'عدد اللاعبين غير متاح', ECONOMY_OFF: 'الاقتصاد مقفول دلوقتي', PRODUCT_NOT_ENABLED: 'المنتج ده مش مفعّل لسه', SERVER_EVIDENCE_REQUIRED: 'المكافأة دي بتتأكد من السيرفر', TOURNEY_OFF: 'البطولات مقفولة دلوقتي', TOURNEY_TEMPORARY: 'حصلت مشكلة مؤقتة — جرّب تاني', NOT_FOUND: 'مش موجودة', FULL: 'البطولة كملت', ALREADY_JOINED: 'إنت مشترك أصلًا', NOT_JOINED: 'إنت مش مشترك', BAD_STATE: 'الحالة ما تسمحش دلوقتي', NOT_ORGANIZER: 'المنظم بس يقدر يعمل كده', TIMEOUT: 'الاتصال بطيء — جرّب تاني', WS: 'مفيش اتصال بالسيرفر', CLOSED: 'الاتصال اتقطع — جرّب تاني' }[e] || ('حصلت مشكلة: ' + e); }
 
   /* ---------- snapshot -> KHVisual state ---------- */
   var AVATARS = [['turban', 'العمامة'], ['floral', 'الزهور'], ['fez', 'الطربوش'], ['blue', 'الأزرق'], ['cap', 'الكاب'], ['red', 'الأحمر'], ['elder', 'الكبير'], ['prince', 'الأمير']];
@@ -100,7 +102,7 @@
     var av = $('#homeAvatar'), image = av && av.querySelector('img');
     return [sessionKey(), myName(), nativeAvatarKey(), image && image.getAttribute('src') || '', av && av.className || ''].join('|');
   }
-  function skinNow() { var a = document.documentElement.getAttribute('data-skin'); return a === 'a22' ? 'rose-cafe' : a === 'a23' ? 'carnival' : 'cafe'; }
+  function skinNow() { var a = document.documentElement.getAttribute('data-skin') || document.documentElement.getAttribute('data-app'); return a === 'a22' ? 'rose-cafe' : a === 'a23' ? 'carnival' : 'cafe'; }
   function frameNow() { if (!raw) return 'avatars/frame-bronze'; return raw.plan === 'monthly' ? 'avatars/frame-monthly' : raw.plan === 'weekly' ? 'avatars/frame-weekly' : 'avatars/frame-bronze'; }
   function quoteFor(id, qty) {
     var f = null; CAT.fx.forEach(function (x) { if (x.sku === id) f = x; });
@@ -111,17 +113,18 @@
     return { id: 'q' + Math.random().toString(36).slice(2, 9), productId: id, quantity: qty, total: total };
   }
   function person(name, i) { return { name: name || 'لاعب', avatar: 'avatars/avatar-' + AVATARS[(i || 0) % AVATARS.length][0], rank: (i || 0) + 1, points: 0 }; }
-  function tnyStatusAr(t) { return { open: 'مفتوحة', waiting: 'في الانتظار', drawn: 'اتسحبت القرعة', running: 'جارية', playing: 'جارية', finished: 'منتهية' }[t.status] || t.status; }
+  function tnyStatusAr(t) { return { open: 'مفتوحة', waiting: 'في الانتظار', drawn: 'اتسحبت القرعة', running: 'جارية', playing: 'جارية', finished: 'منتهية', cancelled: 'ملغاة' }[t.status] || t.status; }
   function buildState(route) {
     var r = raw || { coins: 0, xp: 0, wins: 0, played: 0, level: 1, inventory: {}, owned: [], ledger: [], dailyClaimed: false, missionsRaw: null, plan: null };
     var missions = MISSIONS.filter(function(m){return r.missionsRaw && r.missionsRaw[m[0]];}).map(function (m) {
       var p = r.missionsRaw[m[0]];
-      return { name: m[1], done: p.progress || 0, total: p.target || 1, reward: p.prize || 0, claimed: !!p.claimed, period: m[0].indexOf('weekly_') === 0 ? 'weekly' : 'daily' };
+      return { id: m[0], name: m[1], done: p.progress || 0, total: p.target || 1, reward: p.prize || 0, claimed: !!p.claimed, period: m[0].indexOf('weekly_') === 0 ? 'weekly' : 'daily' };
     });
-    var tourneysAll = tnyList.map(function (t) {
+    function tourneyItem(t) {
       var cup = t.kind === 'custom' ? 'prince' : (t.kind === 'free' ? 'daily' : t.kind);
-      return { id: t.id, name: t.name, fee: t.entryFee || 0, asset: 'royal/cup-' + cup, size: t.size, joined: (t.entrants || []).length, status: tnyStatusAr(t), when: '—', mine: t.organizer === myUid() || (t.entrants || []).some(function (e) { return e.uid === myUid(); }), kind: t.kind, rawStatus: t.status };
-    });
+      return { id: t.id, name: t.name, fee: t.entryFee || 0, asset: 'royal/cup-' + cup, size: t.size, joined: (t.entrants || []).length, status: tnyStatusAr(t), when: '—', mine: !!myUid() && (t.organizer === myUid() || (t.entrants || []).some(function (e) { return e.uid === myUid(); })), joinedByMe: !!myUid() && (t.entrants || []).some(function (e) { return e.uid === myUid(); }), organizerByMe: !!myUid() && t.organizer === myUid(), kind: t.kind, rawStatus: t.status };
+    }
+    var tourneysAll = tnyList.map(tourneyItem);
     var tourneys = tourneysAll;
     if (route === 'tournament-list') {
       if (ui.tourTab === 'mine') tourneys = tourneysAll.filter(function (t) { return t.mine; });
@@ -129,10 +132,10 @@
       else tourneys = tourneysAll.filter(function (t) { return t.kind !== 'custom'; });
     } else if (route === 'tournament-history') {
       if (ui.historyTab === 'upcoming') tourneys = tourneysAll.filter(function (t) { return t.rawStatus === 'open' || t.rawStatus === 'waiting'; });
-      else if (ui.historyTab === 'past') tourneys = (tnyHall || []).map(function (h, i) { return { id: 'hall-' + i, name: h.tournament, fee: 0, asset: 'royal/cup-prince', size: 0, joined: 0, status: 'انتهت · البطل: ' + h.name, when: '—', mine: false, kind: 'official', rawStatus: 'finished' }; });
+      else if (ui.historyTab === 'past') tourneys = tnyHistory.filter(function(t){return ['finished','cancelled'].includes(t.status);}).map(tourneyItem);
       else tourneys = tourneysAll.filter(function (t) { return t.rawStatus === 'running' || t.rawStatus === 'drawn'; });
     }
-    var det = tnyDetail && tnyDetail._selectedId === ui.tournamentId ? tnyDetail : null, parts = [], tournamentRounds = [], champ = null, runner = null;
+    var det = tnyDetail && tnyDetail._selectedId === ui.tournamentId ? tnyDetail : null, parts = [], tournamentRounds = [], champ = null, runner = null, myTournamentMatch = null;
     // Do not assign illustrative shop portraits to real tournament participants.
     var ownUid = myUid();
     function tournamentPerson(e) {
@@ -146,21 +149,30 @@
       var entrants = det.entrants || [], byUid = Object.create(null);
       parts = entrants.map(tournamentPerson);
       entrants.forEach(function (e, i) { byUid[e.uid] = parts[i]; });
-      tournamentRounds = (det.rounds || []).map(function (round) {
+      var rounds = det.rounds || [];
+      tournamentRounds = rounds.map(function (round, roundIndex) {
         return (round || []).map(function (m) {
-          return { a: m.a ? byUid[m.a] || tournamentPerson({uid:m.a,name:m.aName}) : null,
-                   b: m.b ? byUid[m.b] || tournamentPerson({uid:m.b,name:m.bName}) : null };
+          function participant(uid,name) {
+            if (!uid) return null;
+            return Object.assign({},byUid[uid] || tournamentPerson({uid:uid,name:name}),{won:m.winner===uid,eliminated:!!m.winner&&m.winner!==uid});
+          }
+          var a=participant(m.a,m.aName), b=participant(m.b,m.bName);
+          if (ownUid && m.a && m.b && !m.winner && roundIndex===rounds.length-1 && ['running','drawn'].includes(det.status) && (m.a===ownUid||m.b===ownUid)) {
+            var count=Number(det.size)/Math.pow(2,roundIndex);
+            myTournamentMatch={ id:m.id, me:m.a===ownUid?a:b, opponent:m.a===ownUid?b:a, roundName:count===2?'النهائي':count===4?'نصف النهائي':count===8?'ربع النهائي':'دور '+count };
+          }
+          return { id:m.id, a:a, b:b };
         });
       });
       if (det.champion) champ = byUid[det.champion.uid] || tournamentPerson(det.champion);
       if (det.runnerUp) runner = byUid[det.runnerUp.uid] || tournamentPerson(det.runnerUp);
     }
-    var lb = lbRows.map(function (x, i) { return { name: x.username || x.name, avatar: 'avatars/avatar-' + AVATARS[i % AVATARS.length][0], rank: i + 1, points: x.points }; });
+    var lb = lbRows.map(function (x, i) { return Object.assign(tournamentPerson({uid:x.user_id||x.uid,name:x.username||x.name,avatarId:x.avatarId}),{rank:i+1,points:x.points}); });
     var myRank = 0; lbRows.forEach(function (x, i) { if ((x.user_id || x.uid) === myUid()) myRank = i + 1; });
     return {
       demo: false, route: route || 'store',
       player: { name: myName(), avatar: nativeAvatarKey(), frame: frameNow(), native: true },
-      balance: r.coins, balanceKnown: !!raw, level: r.level, xp: r.xp % 100, xpGoal: 100,
+      balance: r.coins, balanceKnown: !!raw && lastSnapOk, level: r.level, xp: r.xp % 100, xpGoal: 100,
       stats: { wins: r.wins, played: r.played, rate: r.played ? Math.round(100 * r.wins / r.played) : 0 },
       effects: CAT.fx.map(function (f) { return { id: f.sku, name: f.name, price: f.price, asset: f.art, kind: 'use' }; }),
       inventory: r.inventory, missions: missions, ledger: r.ledger,
@@ -171,14 +183,14 @@
       ownedLooks: r.owned,
       avatarCatalog: nativeAvatarCatalog(),
       royalAvatarCatalog: AVATARS.map(function (a) { return { id: a[0], name: a[1], avatar: 'avatars/avatar-' + a[0] }; }),
-      tourneys: tourneys, tournamentId: ui.tournamentId,
+      tourneys: tourneys, selectedTournament: det?tourneyItem(det):tourneysAll.find(function(t){return t.id===ui.tournamentId;}), tournamentId: ui.tournamentId,
       shopTab: ui.shopTab, inventoryTab: ui.inventoryTab, memberTab: ui.memberTab, tourTab: ui.tourTab, historyTab: ui.historyTab, rankTab: ui.rankTab,
-      participants: parts, tournamentRounds: tournamentRounds, bracketRound: ui.bracketRound, bracketGroup: ui.bracketGroup,
-      tournament: det ? { name: det.name, size: det.size, private: det.kind === 'custom', when: '—', fee: det.entryFee || 0, code: det.code || '' } : undefined,
+      participants: parts, tournamentRounds: tournamentRounds, myTournamentMatch: myTournamentMatch, matchAccessVerified: !!(det && det.secureMatchRoom === true), canDraw: !!(det&&ownUid&&parts.length>=2&&['open','waiting'].includes(det.status)&&(det.organizer===ownUid||(!det.organizer&&(det.entrants||[]).some(function(e){return e.uid===ownUid;})))), bracketRound: ui.bracketRound, bracketGroup: ui.bracketGroup,
+      tournament: det ? { name: det.name, size: det.size, private: false, when: '—', fee: det.entryFee || 0, code: det.code || '' } : undefined,
       champion: champ, runnerUp: runner, third: null,
       league: Object.keys(CAT.royal).map(function (k) { var t = CAT.royal[k]; return { name: t.name, fee: Number(k), asset: t.art, require: t.played ? t.played + ' مباريات أونلاين' : t.wins + ' انتصارات' }; }),
       ready: det ? (det.entrants || []).some(function (e) { return e.uid === myUid() && e.ready; }) : false,
-      drawn: det ? (det.rounds || []).length > 0 : false,
+      drawn: det ? ['running','drawn','finished'].includes(det.status) && (det.rounds || []).length > 0 : false,
       form: ui.form, seasonEnd: 'نهاية الأسبوع الحالي',
       leaderboard: lb, playerRank: myRank,
       champions: tnyHall && tnyHall.length ? tnyHall.slice(0, 3).map(function (h, i) { return person(h.name, i); }) : [],
@@ -191,18 +203,18 @@
       ],
       game: {},
       shopEnabled: lastSnapOk, billingEnabled: false, royalEnabled: lastSnapOk,
-      dailyEnabled: lastSnapOk, drawEnabled: lastSnapOk, tournamentEnabled: lastSnapOk,
+      dailyEnabled: lastSnapOk, drawEnabled: lastTourneyOk, tournamentEnabled: lastSnapOk && lastTourneyOk,
       notice: ''
     };
   }
 
-  var lastSnapOk = false, activeSessionKey = null, refreshPromise = null, refreshKey = null;
+  var lastSnapOk = false, lastTourneyOk = false, activeSessionKey = null, refreshPromise = null, refreshKey = null;
   function reconcileAuth() {
     var key = sessionKey();
     if (activeSessionKey === key) return false;
     activeSessionKey = key;
-    raw = null; tnyList = []; tnyHall = null; lbRows = []; tnyDetail = null;
-    lastSnapOk = false; lastLevel = null; ui.tournamentId = null;
+    raw = null; tnyList = []; tnyHistory = []; tnyHall = null; lbRows = []; tnyDetail = null;
+    lastSnapOk = false; lastTourneyOk = false; lastLevel = null; ui.tournamentId = null;
     ui.buyIntent = null; ui.buyEvent = null;
     paintChip();
     return true;
@@ -213,14 +225,15 @@
     if (!key) return Promise.resolve({ ok: false, error: 'NO_SESSION' });
     if (refreshPromise && refreshKey === key) return refreshPromise;
     refreshKey = key;
-    var promise = Promise.all([econ('snapshot'), tny('list'), tny('hall'), tny('leaderboard'), econ('missions')]).then(function (rs) {
+    var promise = Promise.all([econ('snapshot'), tny('list'), tny('hall'), tny('leaderboard'), econ('missions'), tny('history')]).then(function (rs) {
       if (key !== sessionKey() || key !== activeSessionKey) return { ok: false, error: 'SESSION_CHANGED' };
-      lastSnapOk = !!rs[0].ok;
+      lastSnapOk = !!rs[0].ok; lastTourneyOk = !!rs[1].ok;
       if (rs[0].ok) raw = normalize(rs[0].snapshot);
       if (rs[4].ok && raw) raw.missionsRaw = rs[4].missions;
       if (rs[1].ok) tnyList = rs[1].tournaments || [];
       if (rs[2].ok) tnyHall = rs[2].champions || [];
       if (rs[3].ok) lbRows = rs[3].rows || [];
+      if (rs[5].ok) tnyHistory = rs[5].tournaments || [];
       paintChip();
       return rs[0];
     }).finally(function () { if (refreshPromise === promise) { refreshPromise = null; refreshKey = null; } });
@@ -233,8 +246,10 @@
   }
   function setSt(patch) { if (view) { builtForRoute = view._route || 'store'; view.setState(Object.assign(buildState(view._route || 'store'), patch || {})); } }
   function refreshView(route, notice) {
+    var target=view,ticket=openTicket,key=sessionKey(),startRoute=view&&view._route;
     return refreshAll().then(function () { return refreshDetail(); }).then(function () {
-      var st = buildState(route || (view && view._route) || 'store');
+      if (!view || target!==view || ticket!==openTicket || key!==sessionKey()) return;
+      var st = buildState((view._route===startRoute?route:view._route) || view._route || 'store');
       if (notice) st.notice = notice;
       else if (!lastSnapOk && session()) st.notice = 'الاتصال اتقطع — البيانات مش محدثة';
       if (view) view.setState(st);
@@ -460,7 +475,7 @@
         econ('daily').then(function (r) { done(); if (r.ok) { raw = normalize(r.snapshot) || raw; refreshView('missions', 'استلمت المكافأة اليومية +20'); } else setSt({ notice: errText(r.error) }); });
       }); return;
       case 'mission': guard(function (done) {
-        var m = MISSIONS[Number(value) || 0]; if (!m) { done(); return; }
+        var m = MISSIONS.find(function(m){return m[0]===value;}) || (/^\d+$/.test(String(value)) ? MISSIONS[Number(value)] : null); if (!m) { done(); return; }
         econ('mission', { mission: m[0] }).then(function (r) { done(); if (r.ok) { raw = normalize(r.snapshot) || raw; refreshView('missions', 'مبروك! مكافأة المهمة اتضافت'); } else setSt({ notice: errText(r.error) }); });
       }); return;
       case 'theme': {
@@ -497,7 +512,7 @@
           else { ui.royalQueued = true; setSt({ notice: 'بندور على خصم في نفس المستوى…' }); pollRoyal(); }
         });
       }); return;
-      case 'tour': ui.tournamentId = value; ui.bracketRound = 0; ui.bracketGroup = 0; refreshDetail().then(function () { if (view) view.navigate('tournament-detail'); setSt({ tournamentId: value }); }); return;
+      case 'tour': { var ticket=openTicket, target=view; ui.tournamentId=value; ui.bracketRound=0; ui.bracketGroup=0; refreshDetail().then(function(){if(view&&target===view&&ticket===openTicket&&ui.tournamentId===value){view.navigate('tournament-detail');setSt({});}}); return; }
       case 'join':
         if (route === 'tournament-detail') { if (view) view.navigate('tournament-join-confirm'); return; }
         guard(function (done) {
@@ -524,8 +539,15 @@
       case 'draw': guard(function (done) {
         tny('draw', { id: ui.tournamentId }).then(function (r) { done(); if (r.ok) refreshView('tournament-bracket', 'القرعة اتسحبت'); else setSt({ notice: errText(r.error) }); });
       }); return;
+      case 'refresh-tourney': refreshView(route); return;
       case 'ready': guard(function (done) {
+        if(!buildState(route).myTournamentMatch){done();setSt({notice:'لا توجد مباراة متاحة لك'});return;}
         tny('ready', { id: ui.tournamentId }).then(function (r) { done(); refreshView('tournament-ready', r.ok ? 'تمام، إنت جاهز' : errText(r.error)); });
+      }); return;
+      case 'tournament-match': guard(function(done){
+        var st=buildState(route),m=st.myTournamentMatch,key=sessionKey(),ticket=openTicket;
+        if(!m||m.id!==value||!st.ready||!st.matchAccessVerified){done();setSt({notice:'مباراتك ليست جاهزة'});return;}
+        tny('match_room',{id:ui.tournamentId,matchId:m.id}).then(function(r){done();if(key!==sessionKey()||ticket!==openTicket)return;if(r.ok&&r.code){closeExt();joinRoom(r.code);}else setSt({notice:errText(r.error)});});
       }); return;
       case 'copy-invite': case 'share-invite': {
         var code = (tnyDetail && tnyDetail.code) || '';
@@ -553,8 +575,7 @@
   }
   function joinRoom(code) {
     try {
-      if (typeof window.joinRoomByCode === 'function') { joinRoomByCode(code); return; }
-      if (typeof window.joinRoom === 'function') { joinRoom(code); return; }
+      if (typeof window.joinRoomByCode === 'function') { window.joinRoomByCode(code); return; }
     } catch (e) {}
     toast('الماتش الملكي جاهز — كود الغرفة: ' + code);
   }
@@ -563,7 +584,7 @@
   function paintChip() {
     var chip = $('#khCoinChip');
     if (chip) {
-      var text = raw ? Number(raw.coins || 0).toLocaleString('en') : '—';
+      var text = raw && lastSnapOk ? Number(raw.coins || 0).toLocaleString('en') : '—';
       chip.style.setProperty('--coin-chars', String(Math.max(3,text.length)));
       var number = chip.querySelector('.kh-coin-value');
       if (number) number.textContent = text;
