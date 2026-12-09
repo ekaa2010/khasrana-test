@@ -12453,6 +12453,11 @@ html[data-app="a21"][data-table="t1"] .stage .table3d::before{background:linear-
 html[data-app="a21"][data-table="t1"] .stage .felt-logos{opacity:.045}
 html[data-app="a21"] .stage .name-pill{background:linear-gradient(180deg,var(--kh-paint-bb588336b1a9,#32250f),var(--kh-paint-f30aa350679b,#11120b));border-color:var(--kh-paint-f4eff7b384ab,#c89d52);box-shadow:var(--rv6-rim);color:#fff1d5;max-width:min(90vw,190px)}
 html[data-app="a21"] .stage .name-pill span:first-child{overflow:hidden;text-overflow:ellipsis;min-width:0}
+/* V157 closure (E3): seat/room-header names. Mixed Arabic/Latin names and the "(@handle)" suffix
+   resolve their own direction (plaintext) so the handle no longer jumps to the wrong side in RTL;
+   long names ellipsize inside the pill instead of overflowing. Full name stays in title/aria-label. */
+.name-pill{max-width:100%;box-sizing:border-box}
+.name-pill span:first-child{unicode-bidi:plaintext;overflow:hidden;text-overflow:ellipsis;min-width:0;max-width:100%}
 html[data-app="a21"] .stage .name-pill.gold{background:var(--rv6-gold);color:var(--kh-paint-8d6b3da38267,#2b1607)}
 html[data-app="a21"] .stage .seat-pile{background:linear-gradient(180deg,var(--kh-paint-32687cb95516,#0f3020),var(--kh-paint-662ef3be15cb,#0c1c12));border-color:var(--kh-paint-456d1c2578bd,#b58a42);color:#ffe2a5;box-shadow:0 3px 8px #0007,inset 0 1px 0 #edd08b30}
 html[data-app="a21"] .stage .seat-pile .loss-num{color:#ffe8c4}
@@ -20744,6 +20749,7 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
       plSeatInfo[seat] = { uid: p.uid || null, name: p.name || "لاعب", avatar: p.avatar || null, photoUrl: p.photoUrl || null, bot: !!p.bot, fxAbs: abs, fxPos: seat, fxOnTable: true };
       seatEl.classList.toggle("pl-openable", seat !== "me");
       $("name-" + seat).textContent = seat === "me" ? "إنت" : (seatDispName(O.players, abs) + (p.bot ? " 🤖" : ""));
+      try { var nmEl = $("name-" + seat); nmEl.title = nmEl.textContent; nmEl.setAttribute("aria-label", nmEl.textContent); } catch(e){}   // V157 E3: full name stays accessible when ellipsized
       var av = seatEl.querySelector(".avatar");
       if (av){
         paintAvatarEx(av, p.avatar, p.photoUrl, seat === "me" ? "أنت" : (p.name ? p.name.charAt(0) : "؟"));
@@ -25296,8 +25302,9 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
       if (m.indexOf("invalid login credentials") >= 0) return "الإيميل أو الباسورد غلط — راجعهم وجرّب تاني";
       if (m.indexOf("already registered") >= 0 || m.indexOf("already exists") >= 0 || m.indexOf("already been registered") >= 0) return "الإيميل ده مسجل قبل كده — جرّب «دخول بالإيميل»";
       if (m.indexOf("password should be at least") >= 0) return "الباسورد قصيرة — لازم 6 حروف على الأقل";
-      if (m.indexOf("validate email") >= 0 || m.indexOf("invalid format") >= 0) return "الإيميل مش مكتوب صح";
-      if (m.indexOf("rate limit") >= 0 || m.indexOf("too many") >= 0 || m.indexOf("over_email_send_rate") >= 0) return "محاولات كتير ورا بعض — استنى شوية وجرّب تاني";
+      if (m.indexOf("validate email") >= 0 || m.indexOf("invalid format") >= 0 || m.indexOf("email_address_invalid") >= 0) return "الإيميل مش مكتوب صح أو مش مقبول — راجعه أو جرّب إيميل تاني";
+      if (m.indexOf("email_address_not_authorized") >= 0) return "الإيميل ده مش مسموح بيه في البيئة دي — جرّب إيميل تاني";
+      if (m.indexOf("rate limit") >= 0 || m.indexOf("rate_limit") >= 0 || m.indexOf("too many") >= 0 || m.indexOf("over_email_send_rate") >= 0 || m.indexOf("over_request_rate") >= 0) return "محاولات كتير ورا بعض — استنى شوية وجرّب تاني";
       if (m.indexOf("anonymous") >= 0) return "الدخول كضيف مش متاح دلوقتي — جرّب بالإيميل";
       if (m.indexOf("not confirmed") >= 0) return "الإيميل لسه مش متأكد";
       if (m.indexOf("refresh_token") >= 0 || m.indexOf("invalid jwt") >= 0 || m.indexOf("jwt expired") >= 0) return "جلستك انتهت — سجّل دخولك تاني";
@@ -26010,19 +26017,38 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
       var statsBox = $("acctMatchesStats"); if (statsBox) statsBox.innerHTML = "";
       var st = $("acctMatchesStatus");
       st.textContent = "بنحمّل مبارياتك…";
+      /* V157 closure (P14): the failure message used to be ONE generic "check your
+         network" string for every cause. It now separates the causes so staging QA
+         can tell them apart WITHOUT any raw payload being shown or logged:
+           200 []            -> empty-history message (unchanged)
+           401 / 403         -> session expired / not signed in
+           400 / 404 / 42xxx -> server history not available (schema/endpoint mismatch)
+           network throw     -> check-your-network (unchanged)
+           render exception  -> separate message
+         Only a short status token is exposed in data-diag (e.g. "http-401"). The
+         query, RLS-scoped per-user read and the rendered rows are unchanged. */
+      function fail(msg, diag){ st.textContent = msg; try { st.setAttribute("data-diag", diag); } catch(e){} }
+      try { st.removeAttribute("data-diag"); } catch(e){}
       sb("/rest/v1/matches?order=played_at.desc&limit=1000").then(function(res){
-        if (!res || !res.ok || !Array.isArray(res.data)){
-          st.textContent = "مش قادر أحمّل مبارياتك دلوقتي — اتأكد من النت وجرّب تاني";
-          return;
+        if (!res || !res.ok){
+          var code = res && res.status ? res.status : 0;
+          if (code === 401 || code === 403) return fail("جلستك انتهت — سجّل دخولك تاني عشان تشوف مبارياتك", "http-" + code);
+          if (code === 400 || code === 404) return fail("سجل المباريات مش متاح على السيرفر ده دلوقتي — بلّغ الدعم", "http-" + code);
+          return fail("مش قادر أحمّل مبارياتك دلوقتي — اتأكد من النت وجرّب تاني", code ? "http-" + code : "no-response");
         }
+        if (!Array.isArray(res.data)) return fail("مش قادر أحمّل مبارياتك دلوقتي — اتأكد من النت وجرّب تاني", "bad-body");
         if (!res.data.length){
           st.textContent = "لسه مفيش ماتشات متسجلة بحسابك — أول ماتش تخلّصه هيظهر هنا 🏆";
+          try { st.setAttribute("data-diag", "empty"); } catch(e){}
           return;
         }
-        st.textContent = "";
-        acctPaintMatchStats(res.data, statsBox);
-        res.data.slice(0, 50).forEach(function(m){ list.appendChild(acctMatchEl(m)); });
-      }).catch(function(){ st.textContent = "مش قادر أحمّل مبارياتك دلوقتي — اتأكد من النت"; });
+        try {
+          st.textContent = "";
+          acctPaintMatchStats(res.data, statsBox);
+          res.data.slice(0, 50).forEach(function(m){ list.appendChild(acctMatchEl(m)); });
+          try { st.setAttribute("data-diag", "ok-" + res.data.length); } catch(e){}
+        } catch(e){ fail("حصلت مشكلة وإحنا بنعرض مبارياتك — جرّب تاني", "render-error"); }
+      }).catch(function(){ fail("مش قادر أحمّل مبارياتك دلوقتي — اتأكد من النت", "network"); });
     }
     /* Quick-stats summary over the same history rows — v71: ONE hero
        card with a gold win-rate ring in the middle flanked by the
@@ -26668,8 +26694,73 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
       var ua = navigator.userAgent || "";
       return ua.indexOf("; wv)") >= 0 || typeof window.Android !== "undefined";
     }
+    /* V157 closure (E1): capability probe. GoTrue publishes which providers are
+       enabled at GET /auth/v1/settings (public, apikey only). When Google is
+       explicitly disabled (as on the staging project) the button used to navigate
+       to a raw JSON error page; now it shows an accurate message instead. Fail-open:
+       any probe failure / missing field proceeds exactly as before, so production
+       behaviour (Google enabled) is unchanged and no OAuth/auth setting is touched.
+       Moss fix on top of the closure version: the probe is BOUNDED (3s watchdog
+       covering fetch AND body parse, AbortController when available), SINGLE-FLIGHT
+       (concurrent clicks share one probe and one dispatch), shows the panel busy
+       state while pending, and a pending probe is invalidated when the user leaves
+       the panel or starts another auth action (acctGoogleInvalidate) so a late
+       result never launches OAuth into a stale view. */
+    function acctGoogleEnabled(){
+      if (acctGoogleEnabled._p) return acctGoogleEnabled._p;
+      var ctl = null;
+      try { if (typeof AbortController !== "undefined") ctl = new AbortController(); } catch(e){ ctl = null; }
+      var p = new Promise(function(resolve){
+        var done = false, to = null;
+        function fin(v){
+          if (done) return; done = true;
+          if (to !== null){ try { clearTimeout(to); } catch(e){} to = null; }
+          resolve(v);
+        }
+        if (typeof setTimeout === "function"){
+          to = setTimeout(function(){
+            try { if (ctl) ctl.abort(); } catch(e){}
+            fin(true);
+          }, 3000);
+        }
+        try {
+          var init = { headers: { apikey: SB_KEY } };
+          if (ctl) init.signal = ctl.signal;
+          fetch(SB_URL + "/auth/v1/settings", init).then(function(r){
+            if (!r.ok){ fin(true); return; }
+            r.json().then(function(j){ fin(!(j && j.external && j.external.google === false)); }, function(){ fin(true); });
+          }, function(){ fin(true); });
+        } catch(e){ fin(true); }
+      });
+      acctGoogleEnabled._p = p;
+      var clearFlight = function(){ if (acctGoogleEnabled._p === p) acctGoogleEnabled._p = null; };
+      p.then(clearFlight, clearFlight);
+      return p;
+    }
     function acctGoogleLogin(){
+      if (acctGoogleLogin._busy) return;
+      acctGoogleLogin._busy = true;
+      var my = (acctGoogleLogin._seq = (acctGoogleLogin._seq || 0) + 1);
       acctSetErr("acctErr", "");
+      if (typeof acctBusyAll === "function"){ try { acctBusyAll(true); } catch(e){} }
+      acctGoogleEnabled().then(function(on){
+        if (acctGoogleLogin._seq !== my) return;
+        acctGoogleLogin._busy = false;
+        if (typeof acctBusyAll === "function"){ try { acctBusyAll(false); } catch(e){} }
+        if (!on){ acctSetErr("acctErr", "دخول جوجل مش متاح في البيئة دي — كمّل بالإيميل أو كضيف"); return; }
+        acctGoogleLoginGo();
+      });
+    }
+    /* V157 closure (E1, Moss fix): leaving the account panel or starting any
+       other auth action invalidates a still-pending Google probe, so its late
+       result can never launch OAuth into a view the user already left. */
+    function acctGoogleInvalidate(){
+      try {
+        acctGoogleLogin._seq = (acctGoogleLogin._seq || 0) + 1;
+        if (acctGoogleLogin._busy){ acctGoogleLogin._busy = false; acctBusyAll(false); }
+      } catch(e){}
+    }
+    function acctGoogleLoginGo(){
       if (window.AndroidBridge && typeof window.AndroidBridge.openGoogleLogin === "function"){
         window.AndroidBridge.openGoogleLogin(SB_URL + "/auth/v1/authorize?provider=google&redirect_to=" + encodeURIComponent("khasrana://auth-callback"));
         return;
@@ -26911,6 +27002,7 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
       acctGateShow();
     }
     function acctGuestLogin(){
+      if (typeof acctGoogleInvalidate === "function") acctGoogleInvalidate();
       acctSetErr("acctErr", "");
       acctBusyAll(true);
       // v112: the guest attempt goes through acctGuestAttempt so the
@@ -26934,6 +27026,7 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
       });
     }
     function acctEmailAuth(signup){
+      if (typeof acctGoogleInvalidate === "function") acctGoogleInvalidate();
       var email = $("acctEmail").value.trim(), pass = $("acctPass").value;
       acctSetErr("acctErr", "");
       if (!/.+@.+\..+/.test(email)){ acctSetErr("acctErr", "اكتب إيميل صح الأول"); return; }
@@ -26944,6 +27037,8 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
         acctBusyAll(false);
         if (res && res.ok && acctSetSessionFromAuth(res.data)){ acctAfterLogin(); return; }
         if (res && res.ok){ acctSetErr("acctErr", "اتعمل الحساب — جرّب «دخول بالإيميل» دلوقتي"); return; }
+        /* V157 closure (E2): a bare HTTP 429 (body may be empty/non-JSON) is a rate limit. */
+        if (res && res.status === 429){ acctSetErr("acctErr", "محاولات كتير ورا بعض — استنى شوية وجرّب تاني"); return; }
         acctSetErr("acctErr", acctErrText(res && res.data, signup ? "مش قادر أعمل الحساب — جرّب تاني" : "مش قادر تدخل — راجع الإيميل والباسورد"));
       }).catch(function(){
         acctBusyAll(false);
@@ -26976,6 +27071,7 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
        in-view arrows did — and from the profile view it closes the
        page, exactly what the old «إغلاق» button did. */
     function acctPageBack(){
+      if (typeof acctGoogleInvalidate === "function") acctGoogleInvalidate();
       if (document.documentElement.dataset.app === "a21" && !$("acctReset").hidden){ acctResetBack(); return; }
       // v105: the launch gate cannot be backed out of — it is left
       // only by choosing an entry option.
