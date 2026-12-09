@@ -26,7 +26,7 @@
         if (location.protocol === "https:"){
           var _cspMeta = document.createElement("meta");
           _cspMeta.httpEquiv = "Content-Security-Policy";
-          _cspMeta.content = "default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://*.supabase.co https://*.googleusercontent.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://khasrana-server-staging.onrender.com wss://khasrana-server-staging.onrender.com https://khasrana.metered.live https://accounts.google.com https://ekaa2010.github.io; media-src 'self' data: blob:; frame-src 'self' https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'";
+          _cspMeta.content = "default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://*.supabase.co https://*.googleusercontent.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://khasrana-server.onrender.com wss://khasrana-server-staging.onrender.com https://khasrana.metered.live https://accounts.google.com https://ekaa2010.github.io; media-src 'self' data: blob:; frame-src 'self' https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'";
           document.head.appendChild(_cspMeta);
         }
       } catch (e) {}
@@ -19446,7 +19446,10 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
         var sq = collapse(squash(norm));
         var i;
         for (i = 0; i < AR.length; i++) if (sq.indexOf(collapse(AR[i])) >= 0) return true;
-        var toks = norm.split(/[^\p{L}\p{N}]+/u);
+        var shortArabic = ["كس","طيز","زب","نيك","خول","عرص","احا"];
+      if (shortArabic.indexOf(sq) >= 0) return true;
+      var toks = norm.split(/[^\p{L}\p{N}]+/u);
+      for (i = 0; i < toks.length; i++) if (shortArabic.indexOf(collapse(toks[i])) >= 0) return true;
         for (i = 0; i < toks.length; i++) if (toks[i] && LAT.indexOf(collapse(toks[i])) >= 0) return true;
         return LAT.indexOf(sq) >= 0;
       }
@@ -19911,6 +19914,7 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
         gameStarted = true;
         if (S){ S.over = true; S.busy = false; }   // park the computer game behind us
         if (m.phase === "lobby"){ feltOnlineMatch = false; onlinePhase = "lobby"; if (typeof rtSetPresence === "function") rtSetPresence("in-room", roomCode); refreshRoomUI(); renderLobby(m); return; }
+        if (onlinePhase === "lobby" || onlinePhase === "connecting") plClose();
         onlinePhase = "playing";
         // A brand-new online match re-rolls the felt logos — locally, on
         // this screen only. Rounds inside the same match keep the scatter;
@@ -20350,8 +20354,8 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
         doRejoin(saved);
       }
     });
-    $("lobbyStartBtn").addEventListener("click", function(){ wsSend({ t: "start" }); });
-    $("lobbyBotsBtn").addEventListener("click", function(){ wsSend({ t: "start", bots: true }); });
+    $("lobbyStartBtn").addEventListener("click", function(){ plClose(); wsSend({ t: "start" }); });
+    $("lobbyBotsBtn").addEventListener("click", function(){ plClose(); wsSend({ t: "start", bots: true }); });
     $("botDiffChoices").querySelectorAll(".bot-diff-choice").forEach(function(b){
       b.addEventListener("click", function(){
         $("botDiffChoices").querySelectorAll(".bot-diff-choice").forEach(function(x){ x.classList.remove("selected"); });
@@ -20720,7 +20724,7 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
     function seatDispName(list, i){
       var p = list && list[i];
       if (!p) return "لاعب";
-      var nm = p.name || "لاعب";
+      var nm = khNames.clean(p.name);
       if (p.username){
         for (var j = 0; j < list.length; j++){
           if (j !== i && list[j] && (list[j].name || "") === (p.name || "")){
@@ -22967,6 +22971,9 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
       if (key === shownSummaryKey) return;
       shownSummaryKey = key;
       var matchOver = !!rs.matchOver;
+      var outcome = matchOver && rs.recording && Array.isArray(rs.recording.results) ? rs.recording : null;
+      var actualWinner = outcome ? outcome.winnerSeat : rs.winner;
+      var myResult = outcome ? outcome.results[mySeat] : null;
       // Awards: count each finished online match into the local stats,
       // once per match (the summary key above already dedupes replays;
       // this key also survives a same-match summary re-send).
@@ -22990,7 +22997,7 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
             var onMin = Math.min.apply(null, rs.totals);
             onTied = rs.totals[mySeat] === onMin && rs.totals.filter(function(t){ return t === onMin; }).length > 1;
           }
-          recordMatchResult(typeof rs.winner === "number" && rs.winner === mySeat, true, onlineOppBasras, onTied, matchId);
+          if (myResult !== "skip") recordMatchResult(outcome ? myResult === "win" : typeof rs.winner === "number" && rs.winner === mySeat, true, onlineOppBasras, outcome ? myResult === "tie" : onTied, matchId);
         }
       }
       var notes = "";
@@ -23013,14 +23020,20 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
       // the table keep their exact content and order after it.
       var bannerHtml = "";
       if (matchOver){
-        if (typeof rs.winner === "number" && rs.winner === mySeat){
-          bannerHtml = "<p class='winner-line win-celebrate'>🏆 <span class='win-name'>كسبت الماتش!</span> انت الأقل خسارة — الباقيين لبسوا الخسارة الكبيرة.</p>";
+        if (myResult === "skip"){
+          bannerHtml = "<p class='winner-line'>الماتش مش هيتسجل لك لأنك غادرت قبل 75%.</p>";
+        } else if (myResult === "tie"){
+          bannerHtml = "<p class='winner-line'>الماتش انتهى بالتعادل.</p>";
+        } else if (actualWinner === mySeat && (!outcome || myResult === "win")){
+          bannerHtml = "<p class='winner-line win-celebrate'>🏆 <span class='win-name'>كسبت الماتش!</span></p>";
         } else {
-          var wName = typeof rs.winner === "number"
-            ? (O.players[rs.winner] ? seatDispName(O.players, rs.winner) : "")
-            : (rs.winner || "");
-          if (wName) bannerHtml = "<p class='winner-line win-celebrate'><span class='win-name'>" + escHtml(wName) + "</span> كسب الماتش بأقل خسارة. المرة الجاية اعمل الفخ صح!</p>";
+          var wName = typeof actualWinner === "number"
+            ? (O.players[actualWinner] ? seatDispName(O.players, actualWinner) : "")
+            : (actualWinner || "");
+          if (wName) bannerHtml = "<p class='winner-line'><span class='win-name'>" + escHtml(wName) + "</span> كسب الماتش.</p>";
+          else if (myResult === "loss") bannerHtml = "<p class='winner-line'>الماتش اتسجل خسارة.</p>";
         }
+        if (outcome && outcome.departureAdjusted) bannerHtml += "<p>النتيجة حسب قاعدة الانسحاب المعتمدة؛ نقاط الجدول زي ما انتهى اللعب.</p>";
       }
       var html = bannerHtml + notes + "<table>" + head +
         mrow("ورق مأكول", rs.counts) +
@@ -23040,7 +23053,7 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
       hideBanner();
       var endHint = $("hint"); if (endHint) endHint.textContent = "";
       showModal(matchOver ? "نهاية الماتش!" : "نهاية الجولة " + fmtNumI(rs.round || m.round), html, matchOver ? "ماتش جديد" : "الجولة اللي بعدها", matchOver,
-        (matchOver && typeof rs.winner === "number") ? relSeat(rs.winner) : null);
+        (matchOver && typeof actualWinner === "number" && actualWinner >= 0) ? relSeat(actualWinner) : null);
     }
 
     /* ================= Start menu wiring ================= */
@@ -25108,7 +25121,7 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
     }
     function acctOnlineName(){
       var u = acctOnlineUsername();
-      return u || acctMyDisplayName();
+      return khNames.clean(u || acctMyDisplayName());
     }
     /* Lock / unlock the online name box to match the account state:
        signed in → the box shows the account name, read-only, with a
@@ -25659,13 +25672,13 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
        with a short debounce. ---- */
     function acctMyDisplayName(){
       var g = acctGoogleName();
-      if (g) return g;   // a Google player's name is their Google name — always
+      if (g) return khNames.clean(g);   // moderate Google-sourced display names too
       var v = (lsGet("khasrana_name") || "").trim();
       // v117: for a profile player the box holds a username, not a
       // display name — never read it as one.
       if (!v){ var inp = $("onlineName"); if (inp && !acctHasServerProfile()) v = inp.value.trim(); }
       if (!v && acctProfile && acctProfile.display_name) v = acctProfile.display_name;
-      return v || "لاعب";
+      return khNames.clean(v);
     }
     function acctCurrentSettings(){
       var s = { name: acctMyDisplayName(), avatar: myAvatar, tableTheme: tableTheme, cardTheme: cardTheme, appTheme: appSkinForPicks(tableTheme, cardTheme) };
@@ -25691,6 +25704,7 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
         var nm = st.name || acctProfile.display_name || "";
         var gnm = acctGoogleName();
         if (gnm) nm = gnm;   // Google identity overrides any older saved name
+        nm = khNames.clean(nm, "");
         if (nm){
           lsSet("khasrana_name", nm);
           var inp = $("onlineName"); if (inp) inp.value = nm;
@@ -25773,6 +25787,7 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
       if (u === acctProfile.username){ acctApplyNameLock(); return; }
       if (u.length < 3 || u.length > 20){ fail("اسم المستخدم لازم من 3 لـ 20 حرف"); return; }
       if (/\s/.test(u)){ fail("اسم المستخدم من غير مسافات"); return; }
+      if (khNames.blocked(u) || khNames.clean(u, "") !== u){ fail("اسم المستخدم مش مناسب — اختر اسم تاني"); return; }
       acctNameChangeBusy = true;
       sb("/rest/v1/profiles?username=eq." + encodeURIComponent(u) + "&select=id").then(function(res){
         if (!res || !res.ok){
@@ -25889,6 +25904,7 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
         // display name — and the same name rides in settings.name.
         var dn = acctMyDisplayName();
         if (dn === "لاعب" && !(lsGet("khasrana_name") || "").trim()) dn = username;
+        dn = khNames.clean(dn);
         var settings = acctCurrentSettings(); settings.name = dn;
         var body = {
           id: acctSession.uid, username: username, friend_code: code,
@@ -27306,7 +27322,7 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
        path NEVER reloads the page (see the download-button handler):
        a failure shows the progress screen's error state with a retry
        button instead of silently restarting the app. */
-    var APP_VERSION = 155;
+    var APP_VERSION = 157;
     /* Every user-visible «current version» text is derived from
        APP_VERSION here (not hard-coded in the markup), so bumping the
        number above can never leave a stale version behind again: the
@@ -30996,9 +31012,9 @@ window.addEventListener("load", function(){
   }, 2600);
 });
 </script>
-<link rel="stylesheet" href="khx/src/khx.css?rev=154">
-<script src="khx/src/khx.js?rev=154"></script>
-<script src="khx/catalog.js?rev=154"></script>
-<script src="khx-adapter.js?rev=154"></script>
+<link rel="stylesheet" href="khx/src/khx.css?rev=157">
+<script src="khx/src/khx.js?rev=157"></script>
+<script src="khx/catalog.js?rev=157"></script>
+<script src="khx-adapter.js?rev=157"></script>
 </body>
 </html>
