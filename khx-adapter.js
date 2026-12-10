@@ -7,7 +7,7 @@
 (function () {
   'use strict';
   var WS_URL = (location.protocol === 'https:' || location.protocol === 'file:')
-    ? 'wss://khasrana-server.onrender.com' : 'ws://127.0.0.1:8080';
+    ? 'wss://khasrana-server-staging.onrender.com' : 'ws://127.0.0.1:8080';
   var CAT = window.KHM_CATALOG, FX_CATALOG_VERSION = 2;
   var raw = null;              // normalized economy snapshot
   var tnyList = [], tnyHistory = [], tnyHall = null, lbRows = [], tnyDetail = null;
