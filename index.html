@@ -27087,7 +27087,7 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
       $("acctOverlay").classList.remove("show");
     }
     $("acctBackBtn").addEventListener("click", function(){ try { ensureAudio(); playCardSound(); } catch(e){} acctPageBack(); });
-    $("acctOverlay").addEventListener("click", function(e){ if (acctGate) return; if (e.target === this) this.classList.remove("show"); });
+    $("acctOverlay").addEventListener("click", function(e){ if (acctGate) return; if (e.target === this){ if (typeof acctGoogleInvalidate === "function") acctGoogleInvalidate(); this.classList.remove("show"); } });   /* V157 closure: backdrop close also invalidates a pending Google probe */
     $("acctGoogleBtn").addEventListener("click", function(){
       // v105 gate: with a restored Google session, this button IS the
       // one-tap entry into that same account — no new OAuth round
