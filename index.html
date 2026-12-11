@@ -28716,6 +28716,7 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
       }
       frInviteAfterJoin = uid;
       if (btn){ btn.disabled = true; btn.textContent = "بنجهّز الغرفة…"; }
+      if (typeof acctGoogleInvalidate === "function") acctGoogleInvalidate();
       $("acctOverlay").classList.remove("show");
       $("startMenu").classList.add("show");
       showOnlineSetup();
