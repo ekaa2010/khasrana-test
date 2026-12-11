@@ -20229,12 +20229,12 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
     })();
     function roomShareLink(){
       var code = inviteNormCode(roomCode);
-      return code ? "https://khasrana.com/?room=" + code : "";
+      return code ? "https://ekaa2010.github.io/khasrana-test/?room=" + code : "";
     }
     function roomShareMessage(code){
       var c = inviteNormCode(code);
       if (!c) return "";
-      return "تعالى نلعب خسرانة! 🃏 أنا عامل غرفة ومستنيك — ادخل من اللينك ده:\n" + "https://khasrana.com/?room=" + c;
+      return "تعالى نلعب خسرانة! 🃏 أنا عامل غرفة ومستنيك — ادخل من اللينك ده:\n" + "https://ekaa2010.github.io/khasrana-test/?room=" + c;
     }
     /* WhatsApp share: inside the Android app the native bridge builds
        the fixed message itself from the bare normalised code; on the
@@ -26683,7 +26683,7 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
        sign-in outright. When the app exposes its native bridge
        (window.AndroidBridge.openGoogleLogin), the button hands the
        same authorize URL to the app instead — with redirect_to set to
-       the app's deep link "khasrana://auth-callback" — so the app
+       the app's deep link "khasrana-staging://auth-callback" — so the app
        opens it in the phone's browser and, after sign-in, loads this
        page again carrying the same token hash, which
        acctGoogleReturn() picks up exactly as on the website. On an
@@ -26762,7 +26762,7 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
     }
     function acctGoogleLoginGo(){
       if (window.AndroidBridge && typeof window.AndroidBridge.openGoogleLogin === "function"){
-        window.AndroidBridge.openGoogleLogin(SB_URL + "/auth/v1/authorize?provider=google&redirect_to=" + encodeURIComponent("khasrana://auth-callback"));
+        window.AndroidBridge.openGoogleLogin(SB_URL + "/auth/v1/authorize?provider=google&redirect_to=" + encodeURIComponent("khasrana-staging://auth-callback"));
         return;
       }
       if (acctIsWebView()){
@@ -26845,7 +26845,7 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
     }
     function acctResetPendingClear(){ lsDel(RESET_PENDING_KEY); }
     function acctResetRedirectTo(){
-      if (window.AndroidBridge && typeof window.AndroidBridge.openGoogleLogin === "function") return "khasrana://auth-callback";
+      if (window.AndroidBridge && typeof window.AndroidBridge.openGoogleLogin === "function") return "khasrana-staging://auth-callback";
       return location.protocol + "//" + location.host + location.pathname;
     }
     /* Direct fetch, NOT sb() — no session token may ride on this call. */
@@ -27443,9 +27443,7 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
        redirect, so on the web (http/https) the manifest is fetched
        same-origin; inside the Android app (file://) there is no origin
        to be relative to, so it is read from the live domain directly. */
-    var UPDATE_INFO_URL = (location.protocol === "http:" || location.protocol === "https:")
-      ? "/version.json"
-      : "https://khasrana.com/version.json";
+    var UPDATE_INFO_URL = "https://ekaa2010.github.io/khasrana-test/version.json";
     var updInfo = null;        // last fetched {version, changelog, apk_url} that is newer than APP_VERSION
     var updAutoDone = false;   // the automatic check runs once per launch
 
@@ -27460,7 +27458,7 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
       if (typeof u !== "string" || !u) return false;
       try {
         var parsed = new URL(u);
-        return parsed.protocol === "https:" && !!parsed.hostname;
+        return parsed.origin === "https://ekaa2010.github.io" && parsed.pathname.indexOf("/khasrana-test/apks/") === 0 && !parsed.username && !parsed.password && /\.apk$/i.test(parsed.pathname);
       } catch(e){ return false; }
     }
     /* Best-effort exception text for the diagnostics line. */
@@ -27480,13 +27478,13 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
             timer = setTimeout(function(){ try { ctrl.abort(); } catch(e){} }, 8000);
           }
         } catch(e){}
-        var opts = { cache: "no-store" };
+        var opts = { cache: "no-store", redirect: "error" };
         if (ctrl) opts.signal = ctrl.signal;
         fetch(UPDATE_INFO_URL, opts).then(function(r){
           if (timer) clearTimeout(timer);
           return (r && r.ok) ? r.json() : null;
         }).then(function(d){
-          if (!d || typeof d.version !== "number" || !isFinite(d.version)){ resolve(null); return; }
+          if (!d || d.environment !== "staging" || typeof d.version !== "number" || !isFinite(d.version)){ resolve(null); return; }
           var lines = [];
           if (Array.isArray(d.changelog)){
             d.changelog.forEach(function(x){ if (typeof x === "string" && x.trim()) lines.push(x); });
