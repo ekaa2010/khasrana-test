@@ -19380,6 +19380,10 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
     var ONLINE_SERVER = "wss://khasrana-server-staging.onrender.com";
     var gameMode = "cpu";              // "cpu" | "online"
     var ws = null, wsIntentionalClose = false, onlineStateReady = false;
+    /* V158: every online room/match the page joins gets a generation. A round/match summary remembers the
+       generation, room, round and phase it was drawn for (modalCtx); a click that arrives after the room was left
+       or the state moved on is ignored — it sends no WebSocket action and never starts a CPU round. */
+    var onlineGen = 0, modalCtx = { kind: "cpu" }, nextRoundTimer = null;
     var onlineSize = 2;                // room size chosen on the online screen
     var onlineListed = true;           // new room is public (listed) by default
     var roomsOpen = false, roomsTimer = null;   // open-rooms list screen + its 4s auto-refresh
@@ -19542,12 +19546,13 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
       if (v) lsSet("khasrana_name", v);   // the name is remembered between visits
       return v;
     }
-    function wsSend(obj){ if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); }
+    function wsSend(obj){ if (ws && ws.readyState === 1){ ws.send(JSON.stringify(obj)); return true; } return false; }   // V158: reports whether the frame was really handed to an OPEN socket
 
     function onlineConnect(sendMsg){
       // V155: callbacks belong to the socket that created them. An old
       // close/open/message may arrive after a retry or deliberate leave.
       onlineStateReady = false;
+      shownSummaryKey = "";   // V158: a (re)joined socket must be able to show the current round/match summary again
       var old = ws; ws = null;
       if (old){ try { old.close(); } catch(e){} }
       wsIntentionalClose = false;
@@ -19600,6 +19605,21 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
     }
     /* The server could not be reached at all (first connect): a clear error
        and back to the online screen. */
+    /* V158 (RMT-158b): a create/join waits for a fresh token before it opens the socket. Leaving that screen in
+       the meantime (back, home, close) used to be ignored: the late token still opened the socket and made/joined
+       the room behind the player's back. Every start takes an intent number; every way out of the screen cancels
+       it, and the late callback connects only if its intent is still the current one. */
+    var onlineIntentSeq = 0;
+    function onlineIntentCancel(){
+      onlineIntentSeq++;
+      if (restoringRoom || roomCode) return;   // a restore / an in-room leave have their own paths
+      if (onlinePhase === "connecting" || onlineBusyKind){
+        if (ws){ wsIntentionalClose = true; try { ws.close(); } catch(e){} ws = null; }
+        frInviteAfterJoin = null;
+        if (onlinePhase === "connecting") onlinePhase = "idle";
+        setOnlineBusy(null); setOnlineStatus("");
+      }
+    }
     function onlineConnectFailed(){
       if (restoringRoom){ scheduleRestoreRetry(); return; }
       frInviteAfterJoin = null;   // a parked «العب» create+invite dies with the failed create
@@ -19830,6 +19850,10 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
 
     function leaveOnlineRoom(){
       onlineStateReady = false;
+      onlineGen++;                                   // V158: invalidates every room-scoped callback/summary
+      onlineIntentSeq++;
+      modalCtx = { kind: "none" }; modalMatchOver = false;
+      try { hideModal(); hideRematchDeclined(); } catch(e){}   // no online summary may outlive its room
       voiceTeardown();   // voice dies with the room: peers closed, mic stopped
       if (typeof rtSetPresence === "function") rtSetPresence("online", "");
       stopReconnect();
@@ -19941,10 +19965,10 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
         // v95: O (=== m) already carries the latest `rematch`; a fresh
         // state supersedes the transient declined note, and the
         // rematch consent UI re-renders from the new value.
-        hideRematchDeclined();
+        if (m.phase !== "matchOver" || m.rematch) hideRematchDeclined();   // V158: the server sends «declined» and then the matchOver state — the refusal note must survive that state
         renderRematchUI();
         if (m.phase === "roundOver" || m.phase === "matchOver") showOnlineSummary(m);
-        else { hideModal(); shownSummaryKey = ""; }
+        else { hideModal(); shownSummaryKey = ""; }   // V158: hideModal also drops the pending next-round retry
       } else if (m.t === "rematchDeclined"){
         // v95: someone refused the pending rematch ask and the server
         // cleared it — mirror that locally so the normal end screen
@@ -19954,6 +19978,7 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
         renderRematchUI();
         showRematchDeclined(m.name);
       } else if (m.t === "error"){
+        if (rematchSending) rematchSendFailed();   // V158 (RMT-158): a refused rematch ask must not leave the button dead
         // v84: the server dropped my chat message (chat moderation) —
         // show the local system line in the chat panel, not a toast.
         if (m.code === "chat-blocked"){ showChatBlockedNotice(true); return; }
@@ -20115,14 +20140,22 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
         botsBtn.style.display = (joinedCount < roomSize && humans >= 2) ? "" : "none";
       }
     }
+    /* V158: one authoritative snapshot of the create-screen settings, taken at the moment of the action. */
+    function onlineCreateSnapshot(){
+      var t = onlineTarget;
+      return { size: onlineSize, listed: onlineListed, theme: roomThemePick(), turnTime: onlineTurnTime, target: (t === 50 || t === 100 || t === 150 || t === 200) ? t : 100 };
+    }
     $("createRoomBtn").addEventListener("click", function(){
       if (onlinePhase === "connecting") return;
       var name = getOnlineName();
       if (!name){ setOnlineErr("اكتب اسمك الأول"); return; }
       setOnlineErr(""); setOnlineStatus(""); setOnlineBusy("create");
       onlinePhase = "connecting";
+      var cfg = onlineCreateSnapshot();   // V158: the settings the player SAW when pressing create — a tap during the async token refresh must not change them
+      var intent = ++onlineIntentSeq;
       acctEnsureFreshToken().then(function(){
-        onlineConnect({ t: "create", name: name, size: onlineSize, listed: onlineListed, theme: roomThemePick(), turnTime: onlineTurnTime, target: onlineTarget, avatar: myAvatar, authToken: acctAuthToken(), photoUrl: acctPhotoUrl() });
+        if (intent !== onlineIntentSeq) return;   // V158: cancelled while the token was refreshing
+        onlineConnect({ t: "create", name: name, size: cfg.size, listed: cfg.listed, theme: cfg.theme, turnTime: cfg.turnTime, target: cfg.target, avatar: myAvatar, authToken: acctAuthToken(), photoUrl: acctPhotoUrl() });
       });
     });
     /* Join a room by its 4-char code — the one flow used by the join
@@ -20155,7 +20188,9 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
       }
       setOnlineErr(""); setOnlineStatus(""); setOnlineBusy("join");
       onlinePhase = "connecting";
+      var intent = ++onlineIntentSeq;
       acctEnsureFreshToken().then(function(){
+        if (intent !== onlineIntentSeq) return;   // V158: cancelled while the token was refreshing
         var msg = { t: "join", code: code, name: name, avatar: myAvatar, authToken: acctAuthToken(), photoUrl: acctPhotoUrl() };
         if (ws && ws.readyState === 1) wsSend(msg);
         else onlineConnect(msg);
@@ -20507,7 +20542,9 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
       if (!name){ setRoomsErr("اكتب اسمك الأول — ارجع لشاشة الأونلاين واكتبه فوق"); return; }
       setRoomsErr("");
       setOnlineBusy("join");
+      var intent = ++onlineIntentSeq;
       acctEnsureFreshToken().then(function(){
+        if (intent !== onlineIntentSeq) return;   // V158: cancelled while the token was refreshing
         if (ws && ws.readyState === 1) wsSend({ t: "join", code: code, name: name, avatar: myAvatar, authToken: acctAuthToken(), photoUrl: acctPhotoUrl() });
         else onlineConnect({ t: "join", code: code, name: name, avatar: myAvatar, authToken: acctAuthToken(), photoUrl: acctPhotoUrl() });
       });
@@ -20518,6 +20555,7 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
     });
     $("roomsBackBtn").addEventListener("click", function(){
       ensureAudio(); playCardSound();
+      onlineIntentCancel();
       closeRoomsList();
       showOnlineSetup();
     });
@@ -20669,8 +20707,8 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
       ensureAudio(); playCardSound();
       openTournament();
     });
-    $("hubCreateBack").addEventListener("click", function(){ ensureAudio(); playCardSound(); showOnlineSetup(); });
-    $("hubCodeBack").addEventListener("click", function(){ ensureAudio(); playCardSound(); showOnlineSetup(); });
+    $("hubCreateBack").addEventListener("click", function(){ ensureAudio(); playCardSound(); onlineIntentCancel(); showOnlineSetup(); });
+    $("hubCodeBack").addEventListener("click", function(){ ensureAudio(); playCardSound(); onlineIntentCancel(); showOnlineSetup(); });
     $("roomsGoCode").addEventListener("click", function(){
       ensureAudio(); playCardSound();
       closeRoomsList();
@@ -23062,6 +23100,7 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
       var endHint = $("hint"); if (endHint) endHint.textContent = "";
       showModal(matchOver ? "نهاية الماتش!" : "نهاية الجولة " + fmtNumI(rs.round || m.round), html, matchOver ? "ماتش جديد" : "الجولة اللي بعدها", matchOver,
         (matchOver && typeof actualWinner === "number" && actualWinner >= 0) ? relSeat(actualWinner) : null);
+      modalCtx = { kind: "online", gen: onlineGen, code: roomCode, round: m.round, phase: m.phase };   // V158
     }
 
     /* ================= Start menu wiring ================= */
@@ -23078,6 +23117,7 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
       $("lobbyView").hidden = true;
     }
     function showStartHome(){
+      onlineIntentCancel();   // V158: heading home abandons a create/join still waiting for its token
       cancelRestore();   // v79: heading home on purpose stops an in-flight seat restore (the saved room itself stays)
       // v80: home is the root — no full-screen page (account, settings,
       // leaderboard, player sheet…) may still be layered over it. One
@@ -23611,6 +23651,9 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
     }
     function showModal(title, html, btnText, matchOver, winnerSeatPos){
       modalMatchOver = !!matchOver;
+      modalCtx = { kind: "cpu" };   // V158: showOnlineSummary re-tags this right after the call
+      if (nextRoundTimer){ clearTimeout(nextRoundTimer); nextRoundTimer = null; }
+      $("modalBtn").disabled = false;
       // v53: a finished match no longer opens the full-screen modal —
       // the crown lands on the winner's seat first, then the result
       // panel opens in the centre of the table. Round ends (and every
@@ -23621,14 +23664,45 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
       $("modalBtn").textContent = btnText;
       $("overlay").classList.add("show");
     }
-    function hideModal(){ clearWinFx(); hideMatchPanel(); $("overlay").classList.remove("show"); }
-    $("modalBtn").addEventListener("click", function(){
-      if (gameMode === "online"){
-        hideModal();
-        if (O && O.phase === "matchOver") wsSend({ t: "newMatch" });
-        else if (O && O.phase === "roundOver") wsSend({ t: "nextRound" });
+    function hideModal(){
+      clearWinFx(); hideMatchPanel(); $("overlay").classList.remove("show");
+      if (nextRoundTimer){ clearTimeout(nextRoundTimer); nextRoundTimer = null; }
+      var mb = $("modalBtn"); if (mb) mb.disabled = false;
+      rematchSendReset();
+    }
+    /* V158: the summary shown for room `code` / round / phase is current only while the page is still in that
+       very room and the authoritative state has not moved on. */
+    function onlineCtxFresh(cx){
+      return cx && cx.kind === "online" && gameMode === "online" && cx.gen === onlineGen && cx.code === roomCode &&
+        !!O && O.round === cx.round && O.phase === cx.phase;
+    }
+    function requestNextRound(){
+      var btn = $("modalBtn"), round = O.round;
+      var sent = wsSend({ t: "nextRound", round: round });
+      if (!sent){
+        // The socket is not open (dropped / reconnecting): the summary STAYS, the player can retry, and the
+        // reconnect re-shows it with an authoritative state. Never hide the only way forward on a failed send.
+        btn.disabled = false; btn.textContent = "مفيش اتصال — اضغط تاني بعد ما يرجع";
         return;
       }
+      btn.disabled = true; btn.textContent = "جارٍ بدء الجولة…";
+      if (nextRoundTimer) clearTimeout(nextRoundTimer);
+      var gen = onlineGen;
+      nextRoundTimer = setTimeout(function(){
+        nextRoundTimer = null;
+        if (gen !== onlineGen || !O || O.phase !== "roundOver" || O.round !== round) return;   // moved on: nothing to restore
+        btn.disabled = false; btn.textContent = "الجولة اللي بعدها — اضغط تاني";
+      }, 5000);
+    }
+    $("modalBtn").addEventListener("click", function(){
+      var cx = modalCtx;
+      if (cx.kind === "online"){
+        if (!onlineCtxFresh(cx)){ hideModal(); return; }   // stale: zero WebSocket actions, zero CPU rounds
+        if (O.phase === "matchOver"){ requestRematch(); return; }   // V158 (RMT-158): the panel stays until the authoritative state
+        if (O.phase === "roundOver") requestNextRound();
+        return;
+      }
+      if (cx.kind === "none" || gameMode === "online"){ hideModal(); return; }   // a CPU/none summary can never drive an online room
       hideModal();
       if (modalMatchOver) startMatch();
       else startRound(); // startRound rotates who opens by round number
@@ -23639,14 +23713,15 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
        goes through the very same leave path as the ☰ menu's home
        button — which goes straight home once no match is live. */
     $("matchAgainBtn").addEventListener("click", function(){
-      if (gameMode === "online"){
+      if (modalCtx.kind === "online" || gameMode === "online"){
+        if (!onlineCtxFresh(modalCtx)){ hideModal(); return; }   // V158: stale panel — no action
         // v95: while a rematch ask is pending, the consent UI below
         // owns this area — the plain new-match send must not fire.
-        if (O && O.phase === "matchOver" && O.rematch) return;
+        if (O && O.phase === "matchOver"){ requestRematch(); return; }   // V158 (RMT-158): never hide the panel before the server answers
         hideModal();
-        if (O && O.phase === "matchOver") wsSend({ t: "newMatch" });
         return;
       }
+      if (modalCtx.kind === "none"){ hideModal(); return; }
       hideModal();
       startMatch();
     });
@@ -23674,13 +23749,59 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
       if (rematchDeclinedTimer) clearTimeout(rematchDeclinedTimer);
       rematchDeclinedTimer = setTimeout(hideRematchDeclined, 4000);
     }
+    /* V158 (RMT-158): the match-end panel used to be hidden BEFORE the ask was sent. The server then answers
+       with the same matchOver state (a pending ask, a decline and a timeout all keep phase+round), and the
+       summary dedupe key kept the panel hidden: the asker saw an empty table with no waiting line, no way to
+       ask again after a refusal/timeout, and a failed send was invisible. Now the panel is closed only by the
+       authoritative state (phase "playing") or by leaving; the button shows what is happening. */
+    function rematchBtnText(){ return "العب جولة جديدة"; }   // function: hideModal may run before this block
+    var rematchSendTimer = null, rematchSending = false;   // (hoisted var: undefined == falsy before this line runs)
+    function rematchSendReset(){
+      if (rematchSendTimer){ clearTimeout(rematchSendTimer); rematchSendTimer = null; }
+      rematchSending = false;
+      var b = $("matchAgainBtn");
+      if (b){ b.disabled = false; b.textContent = rematchBtnText(); }
+      var yb = $("rematchYesBtn"), nb = $("rematchNoBtn");
+      if (yb) yb.disabled = false;
+      if (nb) nb.disabled = false;
+    }
+    function requestRematch(){
+      if (!O || O.phase !== "matchOver" || O.rematch || rematchSending) return;   // pending / already sent: the consent area owns it
+      var btn = $("matchAgainBtn");
+      if (!wsSend({ t: "newMatch" })){
+        // The socket is not open: keep the panel and the button, say why. The reconnect re-shows the panel.
+        btn.disabled = false; btn.textContent = "مفيش اتصال — اضغط تاني بعد ما يرجع";
+        return;
+      }
+      rematchSending = true;
+      btn.disabled = true; btn.textContent = "جارٍ إرسال الطلب…";
+      var gen = onlineGen;
+      if (rematchSendTimer) clearTimeout(rematchSendTimer);
+      rematchSendTimer = setTimeout(function(){   // no answer at all: hand the button back
+        rematchSendTimer = null;
+        if (gen !== onlineGen) return;
+        rematchSendFailed();
+      }, 5000);
+    }
+    /* The ask got no acknowledgement (timeout) or the server refused it (an error frame such as records-down):
+       the panel is still there; give the button back and say it can be pressed again. */
+    function rematchSendFailed(){
+      var was = rematchSending;
+      rematchSendReset();
+      if (was && O && O.phase === "matchOver" && !O.rematch) $("matchAgainBtn").textContent = "العب جولة جديدة — اضغط تاني";
+    }
     function renderRematchUI(){
       var again = $("matchAgainBtn"), area = $("rematchArea");
       if (!again || !area) return;
       var rm = (gameMode === "online" && O && O.phase === "matchOver") ? O.rematch : null;
+      if (rm && rematchSending) rematchSendReset();   // the server acknowledged the ask: the consent area takes over
+      var yb2 = $("rematchYesBtn"), nb2 = $("rematchNoBtn");
       if (!rm){
         again.style.display = "";
         area.hidden = true;
+        if (!rematchSending){ again.disabled = false; again.textContent = rematchBtnText(); }   // decline / timeout / fresh panel: asking again is possible
+        if (yb2) yb2.disabled = false;
+        if (nb2) nb2.disabled = false;
         return;
       }
       again.style.display = "none";
@@ -23700,13 +23821,25 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
           var asker = (O.players && O.players[rm.by]) ? seatDispName(O.players, rm.by) : "لاعب";
           line.textContent = asker + " عايز يلعب ماتش جديد — تلعب؟";
           btns.hidden = false;
+          if (yb2) yb2.disabled = false;
+          if (nb2) nb2.disabled = false;
         }
       } else {
         line.textContent = "في طلب ماتش جديد…";
       }
     }
-    $("rematchYesBtn").addEventListener("click", function(){ wsSend({ t: "rematchAnswer", ok: true }); });
-    $("rematchNoBtn").addEventListener("click", function(){ wsSend({ t: "rematchAnswer", ok: false }); });
+    function sendRematchAnswer(ok){
+      var yb = $("rematchYesBtn"), nb = $("rematchNoBtn");
+      if (yb.disabled) return;   // one answer per prompt; the next state re-renders the area
+      if (!O || O.phase !== "matchOver" || !O.rematch) return;
+      if (!wsSend({ t: "rematchAnswer", ok: ok })){
+        $("rematchLine").textContent = "مفيش اتصال — اضغط تاني بعد ما يرجع";
+        return;
+      }
+      yb.disabled = true; nb.disabled = true;
+    }
+    $("rematchYesBtn").addEventListener("click", function(){ sendRematchAnswer(true); });
+    $("rematchNoBtn").addEventListener("click", function(){ sendRematchAnswer(false); });
 
     /* ================= Awards (الجوائز) =================
        Lifetime LOCAL stats in localStorage (khasrana_stats), fed at the
@@ -27420,7 +27553,7 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
        path NEVER reloads the page (see the download-button handler):
        a failure shows the progress screen's error state with a retry
        button instead of silently restarting the app. */
-    var APP_VERSION = 157;
+    var APP_VERSION = 158;
     /* Every user-visible «current version» text is derived from
        APP_VERSION here (not hard-coded in the markup), so bumping the
        number above can never leave a stale version behind again: the
@@ -28720,8 +28853,11 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
       showOnlineSetup();
       setOnlineErr(""); setOnlineStatus(""); setOnlineBusy("create");
       onlinePhase = "connecting";
+      var cfg = onlineCreateSnapshot();   // V158: the settings the player SAW when pressing create — a tap during the async token refresh must not change them
+      var intent = ++onlineIntentSeq;
       acctEnsureFreshToken().then(function(){
-        onlineConnect({ t: "create", name: name, size: onlineSize, listed: onlineListed, theme: roomThemePick(), turnTime: onlineTurnTime, target: onlineTarget, avatar: myAvatar, authToken: acctAuthToken(), photoUrl: acctPhotoUrl() });
+        if (intent !== onlineIntentSeq) return;   // V158: cancelled while the token was refreshing
+        onlineConnect({ t: "create", name: name, size: cfg.size, listed: cfg.listed, theme: cfg.theme, turnTime: cfg.turnTime, target: cfg.target, avatar: myAvatar, authToken: acctAuthToken(), photoUrl: acctPhotoUrl() });
       });
       // The row button lives in the (now closed) account panel; if the
       // create never lands, the error paths clear the park — re-enable
@@ -31109,9 +31245,9 @@ window.addEventListener("load", function(){
   }, 2600);
 });
 </script>
-<link rel="stylesheet" href="khx/src/khx.css?rev=157">
-<script src="khx/src/khx.js?rev=157"></script>
-<script src="khx/catalog.js?rev=157"></script>
-<script src="khx-adapter.js?rev=157"></script>
+<link rel="stylesheet" href="khx/src/khx.css?rev=158">
+<script src="khx/src/khx.js?rev=158"></script>
+<script src="khx/catalog.js?rev=158"></script>
+<script src="khx-adapter.js?rev=158"></script>
 </body>
 </html>
