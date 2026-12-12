@@ -15849,6 +15849,8 @@ html.kh-web-viewport[data-app="a21"] #startHome .home-nav{flex-shrink:0;}
    ONE shared layout for café / Rose Café / Carnival; only paint tokens differ.
    Scoped to #startSetup: no other screen, no logic, no values change. */
 #startSetup{display:flex;flex-direction:column;height:100%;}
+/* V158 D-1 (NEW-V158-7): the v130 display:flex above outranks .start-view[hidden] (ID beats class+attr), so the solo setup — incl. the CPU target picker #targetChoices — leaked onto the online create-room screen next to #onlineTargetChoices. Restore the hidden contract for this one view; solo mode (hidden=false) is untouched. */
+#startSetup[hidden]{display:none!important;}
 #startSetup .setup-head{flex:none;display:flex;align-items:center;gap:10px;padding:10px 14px 2px;}
 #startSetup .setup-head .start-sec{flex:1;text-align:center;font-size:21px;font-weight:900;margin:0;}
 #startSetup .setup-head .start-sec::after{content:none!important;}
