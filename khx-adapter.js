@@ -380,12 +380,41 @@
   // The in-memory mirror is authoritative for this page: a failed localStorage write (quota, private mode)
   // must not silently lose a pending operation — it stays recoverable for the session, and the failure is
   // flagged for QA. The persisted copy (capped at 20) is what survives an app restart.
-  var pendMem = {}, pendPersistFailed = false;
-  function pendList(key) { var sk = pendStoreKey(key); if (pendMem[sk]) return pendMem[sk].slice(); try { var a = JSON.parse(localStorage.getItem(sk) || '[]'); if (Array.isArray(a)) { pendMem[sk] = a; return a.slice(); } } catch (e) {} return []; }
-  function pendSave(list, key) { var sk = pendStoreKey(key); pendMem[sk] = list.slice(); try { if (list.length) localStorage.setItem(sk, JSON.stringify(list.slice(-20))); else localStorage.removeItem(sk); } catch (e) { pendPersistFailed = true; } }
-  function pendAdd(e, key) { var l = pendList(key).filter(function (x) { return x.id !== e.id; }); e.at = e.at || Date.now(); e.page = PAGE_ID;   // 'inflight' only counts inside the page that sent it
+  var pendMem = {}, pendPersistFailed = false, pendWarned = false;
+  // A2 closure: ids this page has definitively resolved and dropped (pendGone), and ids of buy
+  // operations that reached a CERTAIN outcome in this page (pendRetired). pendGone stops another
+  // tab's stale copy from resurrecting a resolved operation through the union save below;
+  // pendRetired forces the store/card to mint a FRESH event id for the next intentional purchase
+  // (A3) instead of re-presenting an already-settled one. The persisted list is never truncated:
+  // every unresolved operation is written out in full.
+  var pendGone = {}, pendRetired = {};
+  function pendList(key) { var sk = pendStoreKey(key), mem = pendMem[sk] || null, stored = null;
+    try { var a = JSON.parse(localStorage.getItem(sk) || '[]'); if (Array.isArray(a)) stored = a; } catch (e) {}
+    if (!mem && !stored) return [];
+    // Merge memory with storage on every read: an operation written by another tab (or restored
+    // before this page first looked) is seen live, not only after a reload. This page's drops
+    // (pendGone) stay dropped.
+    var gone = pendGone[sk] || {}, byId = {};
+    (stored || []).forEach(function (x) { if (x && x.id && !gone[x.id]) byId[x.id] = x; });
+    (mem || []).forEach(function (x) { if (x && x.id && !gone[x.id]) byId[x.id] = x; });
+    var merged = Object.keys(byId).map(function (id) { return byId[id]; });
+    pendMem[sk] = merged.slice(); return merged; }
+  function pendSave(list, key) { var sk = pendStoreKey(key), gone = pendGone[sk] || {}, now = Date.now(), stored = [];
+    Object.keys(gone).forEach(function (id) { if (now - gone[id] > 3600000) delete gone[id]; });
+    try { var a = JSON.parse(localStorage.getItem(sk) || '[]'); if (Array.isArray(a)) stored = a; } catch (e) {}
+    var byId = {};
+    stored.forEach(function (x) { if (x && x.id && !gone[x.id]) byId[x.id] = x; });
+    list.forEach(function (x) { if (x && x.id && !gone[x.id]) byId[x.id] = x; });
+    var merged = Object.keys(byId).map(function (id) { return byId[id]; });
+    pendMem[sk] = merged.slice();
+    try { if (merged.length) { localStorage.setItem(sk, JSON.stringify(merged)); pendPersistFailed = false; } else localStorage.removeItem(sk); }
+    catch (e) { pendPersistFailed = true; if (!pendWarned) { pendWarned = true; try { toast('تنبيه: مش قادر أحفظ العمليات المعلقة على الجهاز — لو قفلت اللعبة دلوقتي ممكن ما تتسترجعش'); } catch (x) {} } }
+    return merged; }
+  function pendAdd(e, key) { var sk = pendStoreKey(key); if (pendGone[sk]) delete pendGone[sk][e.id]; var l = pendList(key).filter(function (x) { return x.id !== e.id; }); e.at = e.at || Date.now(); e.page = PAGE_ID;   // 'inflight' only counts inside the page that sent it
     l.push(e); pendSave(l, key); }
-  function pendDrop(id, key) { pendSave(pendList(key).filter(function (x) { return x.id !== id; }), key); }
+  function pendDrop(id, key) { var sk = pendStoreKey(key), op = pendList(key).filter(function (x) { return x.id === id; })[0];
+    (pendGone[sk] = pendGone[sk] || {})[id] = Date.now(); if (op && op.kind === 'buy') pendRetired[id] = Date.now();
+    pendSave(pendList(key).filter(function (x) { return x.id !== id; }), key); }
   function pendFind(kind, sku, qty, key) { return pendList(key).filter(function (x) { return x.kind === kind && x.sku === sku && (qty == null || x.qty === qty); })[0] || null; }
   // Errors after which the server certainly did NOT execute the operation.
   var NOT_EXECUTED = { RATE_LIMIT: 1, INSUFFICIENT_COINS: 1, NO_STOCK: 1, BAD_BUY: 1, BAD_EVENT: 1, PRODUCT_NOT_ENABLED: 1, FX_UPDATE_REQUIRED: 1, NOT_CONSUMABLE: 1, ECONOMY_OFF: 1, NO_SESSION: 1, EVENT_CONFLICT: 1, BAD_SKU: 1 };
@@ -398,10 +427,13 @@
     pendAdd({ id: e.id, kind: e.kind, sku: e.sku, qty: e.qty, at: e.at, inflight: false }, key);
   }
   function pendStampTry(e, key) { var l = pendList(key); for (var i = 0; i < l.length; i++) if (l[i].id === e.id) l[i].lastTry = Date.now(); pendSave(l, key); e.lastTry = Date.now(); }
-  // P0: the authoritative resolution of an unresolved buy. Re-sending the SAME event id is answered
-  // idempotently by the server (R2 bills a known event to the read budget): ok = it executed (now or
-  // before, charged exactly once); a certain-refusal error = it never executed; anything else (timeout,
-  // dropped socket, RATE_LIMIT) = still unknown, so the operation stays pending.
+  // P0 + A1: the authoritative resolution of an unresolved buy. Re-sending the SAME event id is
+  // answered idempotently by the server: an event that executed (or is in flight) is billed to the
+  // read budget, an event that never executed is billed as a new money operation — either way the
+  // reply is the truth: ok = it executed (now or before, charged exactly once); a certain-refusal
+  // error = it never executed; anything else (timeout, dropped socket, RATE_LIMIT) = still unknown,
+  // so the operation stays pending. An offline intent therefore may execute when the connection
+  // returns; the player is told so at creation time and confirmed here when it lands.
   function pendResolveBuy(e, key) {
     mutationStart();
     econ('buy', { sku: e.sku, qty: e.qty, event: e.id }, { timeout: 12000 }).then(function (r) {
@@ -434,6 +466,8 @@
       } else if (now - e.at > 15000 && !(e.inflight && e.page === PAGE_ID)) msgs.push('اتحدّث رصيد ' + fxName(e.sku) + ' من السيرفر');   // FX use: the inventory in the snapshot is the truth
       else keep.push(e);
     });
+    var sk2 = pendStoreKey(key);
+    list.forEach(function (e) { if (keep.indexOf(e) < 0) { (pendGone[sk2] = pendGone[sk2] || {})[e.id] = Date.now(); if (e.kind === 'buy') pendRetired[e.id] = Date.now(); } });
     pendSave(keep, key);
     if (msgs.length) { try { toast(msgs.join(' — ')); } catch (e) {} if (view) setSt({ notice: msgs.join(' — ') }); }
     resolving.forEach(function (e) { pendStampTry(e, key); pendResolveBuy(e, key); });
@@ -693,8 +727,10 @@
       case 'purchase': guard(function (done) {
         if(!fxCatalogReady()){done();setSt({notice:errText('FX_UPDATE_REQUIRED')});return;}
         var intent = ui.selectedEffect + ':' + ui.quantity, open = pendFind('buy', ui.selectedEffect, ui.quantity);
+        if (!open && pendPersistFailed) { done(); setSt({ notice: 'التخزين مش متاح على الجهاز — وقّفت الشراء الجديد لحد ما التخزين يرجع، عشان ما تضيعش عملية معلقة' }); return; }
+        if (!open && pendList(sessionKey()).length >= 20) { done(); setSt({ notice: 'عندك عمليات معلقة كتير لسه ما اتحسمتش — استنى لما تتأكد وحاول تاني' }); return; }
         if (open) { ui.buyIntent = intent; ui.buyEvent = open.id; }   // R2: the same unresolved purchase -> same event id
-        else if (ui.buyIntent !== intent || !ui.buyEvent) { ui.buyIntent = intent; ui.buyEvent = eventId(); }
+        else if (ui.buyIntent !== intent || !ui.buyEvent || pendRetired[ui.buyEvent]) { ui.buyIntent = intent; ui.buyEvent = eventId(); }   // A3: a settled event is retired — a fresh tap is a fresh purchase
         var bkey = sessionKey(), bticket = openTicket, bev = ui.buyEvent;
         var bsku = ui.selectedEffect, bqty = ui.quantity, reused = !!open;
         pendAdd({ id: bev, kind: 'buy', sku: bsku, qty: bqty, at: open && open.at, inflight: true }, bkey);
@@ -704,7 +740,7 @@
           done(); ui.buying = false; mutationEnd(r);
           pendAfterReply({ id: bev, kind: 'buy', sku: bsku, qty: bqty, at: (pendFind('buy', bsku, bqty, bkey) || {}).at }, r, bkey, reused);
           if (bkey !== sessionKey()) return;
-          if (!r.ok && !NOT_EXECUTED[r.error]) { setSt({ notice: 'الشراء قيد التحقق — هنتأكد من السيرفر ونقولك (ما اتخصمش مرتين لو ضغطت تاني)' }); scheduleReconcile(1500); return; }
+          if (!r.ok && !NOT_EXECUTED[r.error]) { setSt({ notice: 'الشراء قيد التحقق — انقطع الاتصال أثناء الشراء؛ العملية محفوظة وهتتحسم تلقائيًا أول ما الاتصال يرجع (خصم مرة واحدة بس، ومفيش خصم مكرر لو ضغطت تاني)' }); scheduleReconcile(1500); return; }
           if (r.ok && applyMutation(r.snapshot, bkey)) {
             ui.buyIntent = null; ui.buyEvent = null;
             if (view && bticket === openTicket) { var st = buildState('inventory'); st.notice = reused ? 'اتأكد الشراء السابق ✓ (ما اتخصمش مرتين) — اضغط شراء تاني لو عايز كمية كمان' : 'تم الشراء ✓ — جرّب المؤثر مجانًا هنا'; view.setState(st); }
@@ -994,7 +1030,11 @@
     x.onclick=cancel.onclick=closeProfilePurchase;host.addEventListener('click',function(e){if(e.target===host)closeProfilePurchase();});
     confirm.onclick=function(){
       if(fxBuyPending||key!==sessionKey()||confirm.disabled)return;
-      var intent=key+':'+f.sku+':'+qty,open=pendFind('buy',f.sku,qty,key),reused=!!open,event=(open&&open.id)||fxBuyEvents.get(intent)||eventId();fxBuyEvents.set(intent,event);fxBuyPending=true;
+      var intent=key+':'+f.sku+':'+qty,open=pendFind('buy',f.sku,qty,key),reused=!!open,memo=fxBuyEvents.get(intent);
+      if(memo&&pendRetired[memo]){fxBuyEvents.delete(intent);memo=null;}   // A3: settled event retired — fresh purchase, fresh id
+      if(!open&&pendPersistFailed){status.textContent='التخزين مش متاح على الجهاز — وقّفت الشراء الجديد لحد ما التخزين يرجع، عشان ما تضيعش عملية معلقة';return;}
+      if(!open&&pendList(key).length>=20){status.textContent='عندك عمليات معلقة كتير لسه ما اتحسمتش — استنى لما تتأكد وحاول تاني';return;}
+      var event=(open&&open.id)||memo||eventId();fxBuyEvents.set(intent,event);fxBuyPending=true;
       pendAdd({id:event,kind:'buy',sku:f.sku,qty:qty,at:open&&open.at,inflight:true},key);status.textContent='جاري تأكيد الشراء…';paint();renderPaidPicker();mutationStart();
       econ('buy',{sku:f.sku,qty:qty,event:event},{timeout:12000}).then(function(r){
         fxBuyPending=false;mutationEnd(r);
