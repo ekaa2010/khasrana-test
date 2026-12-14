@@ -49,20 +49,27 @@
    * server re-validates it per message, so authentication is exactly as strict as before. The socket belongs to
    * one session key: when the account changes it is closed and every pending reply is discarded. */
   var link = null, reqSeq = 0;
+  setInterval(function () { if (link && link.key === '__warm__' && Date.now() - (link.born || 0) > 60000) linkDrop('CLOSED'); }, 15000);
   function linkDrop(error) {
     var L = link; link = null; if (!L) return;
     try { L.ws.onclose = null; L.ws.close(); } catch (e) {}
     var ps = []; L.pending.forEach(function (fin) { ps.push(fin); }); L.pending.clear();
     ps.forEach(function (fin) { fin({ ok: false, error: error || 'CLOSED' }); });
   }
+  var linkStats = { opened: 0, closed: 0 };
+  // V159 R2 (F2): a socket opened while the player is on the sign-in screen (no account yet) is adopted by the
+  // first account that signs in, so the first wallet read does not pay the TLS + upgrade handshake.
+  function warmLink() { if (!link && !sessionKey() && navigator.onLine !== false) linkFor('__warm__'); }
   function linkFor(key) {
     if (link && link.key === key && link.ws.readyState <= 1) return link;
+    if (link && link.key === '__warm__' && key !== '__warm__' && link.ws.readyState <= 1 && link.pending.size === 0) { link.key = key; return link; }
     linkDrop('CLOSED');
-    var L = { key: key, ws: null, pending: new Map(), queue: [] };
-    try { L.ws = new WebSocket(WS_URL); } catch (e) { return null; }
+    var L = { key: key, ws: null, pending: new Map(), queue: [], born: Date.now() };
+    try { L.ws = new WebSocket(WS_URL); linkStats.opened++; } catch (e) { return null; }
     L.ws.onopen = function () { if (link !== L) return; L.queue.splice(0).forEach(function (x) { try { L.ws.send(x); } catch (e) {} }); };
     L.ws.onmessage = function (ev) { var m; try { m = JSON.parse(ev.data); } catch (e) { return; } var fin = m && L.pending.get(m.req); if (fin) fin(m); };
     L.ws.onerror = function () {};
+    L.ws.addEventListener('close', function () { linkStats.closed++; });
     L.ws.onclose = function () { if (link === L) link = null; var ps = []; L.pending.forEach(function (fin) { ps.push(fin); }); L.pending.clear(); ps.forEach(function (fin) { fin({ ok: false, error: 'CLOSED' }); }); };
     link = L; return L;
   }
@@ -285,8 +292,12 @@
   var lastSnapOk = false, lastTourneyOk = false, activeSessionKey = null, snapSrc = null;
   var mutGen = 0, inflightMut = 0, reconcileTimer = null, groupAt = {}, groupP = {};
   var CACHE_PREFIX = 'khx_wallet_v159:', CACHE_MAX_AGE = 7 * 86400000;
-  function snapKnown() { return !!raw && (lastSnapOk || snapSrc === 'cache'); }
+  /* V159 R2 (F2): only a balance the SERVER confirmed in this session is ever shown. The R1 per-account cache
+   * (shown dimmed on relaunch) is withdrawn: an old value is still an unconfirmed one. Old cache keys are erased. */
+  function snapKnown() { return !!raw && lastSnapOk; }
+  try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf(CACHE_PREFIX) === 0) localStorage.removeItem(k); }); } catch (e) {}
   function cacheSave(key, s) {
+    return;   // R2: disabled (see snapKnown)
     if (!key || !s) return;
     try { localStorage.setItem(CACHE_PREFIX + key, JSON.stringify({ at: Date.now(), s: { coins: s.coins, royalEligible: s.royalEligible, xp: s.xp, rank: s.rank, played: s.played, wins: s.wins, plan: s.plan, planUntil: s.planUntil, adfree: s.adfree, inventory: s.inventory, fxCatalogVersion: s.fxCatalogVersion } })); } catch (e) {}
   }
@@ -297,12 +308,11 @@
     var key = sessionKey();
     if (activeSessionKey === key) return false;
     activeSessionKey = key;
-    linkDrop('SESSION_CHANGED');                      // the old account's socket and replies die here
+    if (!(link && link.key === '__warm__')) linkDrop('SESSION_CHANGED');   // the old account's socket and replies die here (an unused warm socket is kept for the new account)
     raw = null; pendingMissions = null; tnyList = []; tnyHistory = []; tnyHall = null; lbRows = []; tnyDetail = null;
     lastSnapOk = false; lastTourneyOk = false; lastLevel = null; ui.tournamentId = null; snapSrc = null;
     ui.buyIntent = null; ui.buyEvent = null; ui.buying = false; groupAt = {}; groupP = {};
-    mutGen++; inflightMut = 0; clearTimeout(reconcileTimer); reconcileTimer = null;
-    if (key) { var c = cacheLoad(key); if (c) { raw = normalize(c); snapSrc = 'cache'; } }
+    mutGen++; inflightMut = 0; clearTimeout(reconcileTimer); reconcileTimer = null; clearTimeout(pendTimer); pendTimer = null;
     paintChip();
     return true;
   }
@@ -312,10 +322,12 @@
     var next = normalize(snapshot); if (!next) return false;
     if (raw && raw.missionsRaw) next.missionsRaw = raw.missionsRaw;
     mutGen++; raw = next; lastSnapOk = true; snapSrc = 'server'; groupAt.wallet = Date.now();
-    cacheSave(key, snapshot); paintChip(); return true;
+    cacheSave(key, snapshot); paintChip(); resolvePending(snapshot, key); return true;
   }
   function mutationStart() { inflightMut++; }
-  function mutationEnd() { inflightMut = Math.max(0, inflightMut - 1); scheduleReconcile(900); }
+  // V159 R2: a mutation whose reply carried the server snapshot needs no follow-up read (it spent the read budget
+  // for nothing); a read follows only after a failure, a timeout, an echo without snapshot, or overlapping mutations.
+  function mutationEnd(r) { inflightMut = Math.max(0, inflightMut - 1); if (!(r && r.ok && r.snapshot) || inflightMut > 0 || reconcileTimer) scheduleReconcile(900); }
   function scheduleReconcile(ms) {
     clearTimeout(reconcileTimer);
     reconcileTimer = setTimeout(function () { reconcileTimer = null; if (inflightMut > 0) { scheduleReconcile(600); return; } loadGroup('wallet', true).then(afterBackground); }, ms || 900);
@@ -329,7 +341,7 @@
       if (busyAtSend || inflightMut > 0 || gen !== mutGen) { scheduleReconcile(600); return { ok: true, stale: true }; }
       var next = normalize(r.snapshot); if (!next) return { ok: false, error: 'BAD_SNAPSHOT' };
       if (raw && raw.missionsRaw) next.missionsRaw = raw.missionsRaw;
-      raw = next; lastSnapOk = true; snapSrc = 'server'; cacheSave(key, r.snapshot); paintChip();
+      raw = next; lastSnapOk = true; snapSrc = 'server'; cacheSave(key, r.snapshot); paintChip(); resolvePending(r.snapshot, key);
       return r;
     });
   }
@@ -354,6 +366,81 @@
     groupP[g] = entry; return entry.p;
   }
   var pendingMissions = null;
+  /* V159 R2 (F3): every money operation is written to localStorage BEFORE it is sent, keyed by environment +
+   * account, with its event id. Its outcome is then learned from the SERVER only: the reply, or — after a lost
+   * reply, airplane mode or an app restart — an idempotent re-send of the SAME event id, whose reply is the
+   * authoritative outcome (already executed -> the original result; never executed -> it executes exactly
+   * once). A ledger row in a snapshot CONFIRMS a purchase, but its absence proves nothing: kh_econ_snapshot
+   * returns only the last 30 ledger rows. An operation whose outcome stays unknown is kept pending
+   * («قيد التحقق») — never declared unexecuted, never given a new event id. Nothing is debited/credited
+   * locally. Once resolved, a new tap is a new purchase. */
+  var ENV_ID = (function () { try { return new URL(WS_URL).host; } catch (e) { return 'ws'; } })();
+  var PEND_PREFIX = 'khx_pending_v159r2:', pendTimer = null, PAGE_ID = Math.random().toString(36).slice(2);
+  function pendStoreKey(key) { return PEND_PREFIX + ENV_ID + ':' + (key || sessionKey()); }
+  // The in-memory mirror is authoritative for this page: a failed localStorage write (quota, private mode)
+  // must not silently lose a pending operation — it stays recoverable for the session, and the failure is
+  // flagged for QA. The persisted copy (capped at 20) is what survives an app restart.
+  var pendMem = {}, pendPersistFailed = false;
+  function pendList(key) { var sk = pendStoreKey(key); if (pendMem[sk]) return pendMem[sk].slice(); try { var a = JSON.parse(localStorage.getItem(sk) || '[]'); if (Array.isArray(a)) { pendMem[sk] = a; return a.slice(); } } catch (e) {} return []; }
+  function pendSave(list, key) { var sk = pendStoreKey(key); pendMem[sk] = list.slice(); try { if (list.length) localStorage.setItem(sk, JSON.stringify(list.slice(-20))); else localStorage.removeItem(sk); } catch (e) { pendPersistFailed = true; } }
+  function pendAdd(e, key) { var l = pendList(key).filter(function (x) { return x.id !== e.id; }); e.at = e.at || Date.now(); e.page = PAGE_ID;   // 'inflight' only counts inside the page that sent it
+    l.push(e); pendSave(l, key); }
+  function pendDrop(id, key) { pendSave(pendList(key).filter(function (x) { return x.id !== id; }), key); }
+  function pendFind(kind, sku, qty, key) { return pendList(key).filter(function (x) { return x.kind === kind && x.sku === sku && (qty == null || x.qty === qty); })[0] || null; }
+  // Errors after which the server certainly did NOT execute the operation.
+  var NOT_EXECUTED = { RATE_LIMIT: 1, INSUFFICIENT_COINS: 1, NO_STOCK: 1, BAD_BUY: 1, BAD_EVENT: 1, PRODUCT_NOT_ENABLED: 1, FX_UPDATE_REQUIRED: 1, NOT_CONSUMABLE: 1, ECONOMY_OFF: 1, NO_SESSION: 1, EVENT_CONFLICT: 1, BAD_SKU: 1 };
+  function pendSettle(id, r, key) { if (r && (r.ok || NOT_EXECUTED[r.error])) pendDrop(id, key); }
+  // Settle a finished BUY send. The record is dropped only on a CERTAIN outcome: a first send refused with
+  // RATE_LIMIT certainly never executed, but the same refusal on a REUSED event id proves nothing about the
+  // original execution — the operation then stays pending for authoritative resolution (pendResolveBuy).
+  function pendAfterReply(e, r, key, reused) {
+    if (r && (r.ok || (NOT_EXECUTED[r.error] && !(reused && r.error === 'RATE_LIMIT')))) { pendDrop(e.id, key); return; }
+    pendAdd({ id: e.id, kind: e.kind, sku: e.sku, qty: e.qty, at: e.at, inflight: false }, key);
+  }
+  function pendStampTry(e, key) { var l = pendList(key); for (var i = 0; i < l.length; i++) if (l[i].id === e.id) l[i].lastTry = Date.now(); pendSave(l, key); e.lastTry = Date.now(); }
+  // P0: the authoritative resolution of an unresolved buy. Re-sending the SAME event id is answered
+  // idempotently by the server (R2 bills a known event to the read budget): ok = it executed (now or
+  // before, charged exactly once); a certain-refusal error = it never executed; anything else (timeout,
+  // dropped socket, RATE_LIMIT) = still unknown, so the operation stays pending.
+  function pendResolveBuy(e, key) {
+    mutationStart();
+    econ('buy', { sku: e.sku, qty: e.qty, event: e.id }, { timeout: 12000 }).then(function (r) {
+      mutationEnd(r);
+      if (key !== sessionKey()) return;
+      if (r.ok) {
+        pendDrop(e.id, key);
+        if (r.snapshot) applyMutation(r.snapshot, key);
+        try { toast('اتأكد شراء ' + fxName(e.sku) + ' ×' + e.qty + ' ✓'); } catch (x) {}
+        if (view) setSt({ notice: 'اتأكد شراء ' + fxName(e.sku) + ' ×' + e.qty + ' ✓' });
+      } else if (r.error && NOT_EXECUTED[r.error] && r.error !== 'RATE_LIMIT') {
+        pendDrop(e.id, key);
+        try { toast('شراء ' + fxName(e.sku) + ' ما تمّش — ما اتخصمش منك حاجة'); } catch (x) {}
+        if (view) setSt({ notice: 'شراء ' + fxName(e.sku) + ' ما تمّش — ما اتخصمش منك حاجة' });
+      } else scheduleReconcile(1500);
+    });
+  }
+  function fxName(sku) { var f = CAT.fx.filter(function (x) { return x.sku === sku; })[0]; return f ? f.name : sku; }
+  // Resolve open operations against a server-confirmed snapshot of THIS account. A buy found in the
+  // snapshot ledger is confirmed; a buy NOT found there is NOT thereby unexecuted (the ledger is only the
+  // last 30 rows) — it is resolved authoritatively by pendResolveBuy, throttled per operation.
+  function resolvePending(snapshot, key) {
+    var list = pendList(key); if (!list.length || !snapshot) return;
+    var led = Array.isArray(snapshot.ledger) ? snapshot.ledger : [], now = Date.now(), keep = [], msgs = [], resolving = [];
+    list.forEach(function (e) {
+      if (e.kind === 'buy') {
+        var hit = led.some(function (l) { return l && typeof l.event === 'string' && l.event.indexOf(':buy:buy:' + e.id) > 0; });
+        if (hit) msgs.push('اتأكد شراء ' + fxName(e.sku) + ' ×' + e.qty + ' ✓');
+        else { keep.push(e); if (!(e.inflight && e.page === PAGE_ID) && (e.page !== PAGE_ID || !e.lastTry || now - e.lastTry > 15000)) resolving.push(e); }
+      } else if (now - e.at > 15000 && !(e.inflight && e.page === PAGE_ID)) msgs.push('اتحدّث رصيد ' + fxName(e.sku) + ' من السيرفر');   // FX use: the inventory in the snapshot is the truth
+      else keep.push(e);
+    });
+    pendSave(keep, key);
+    if (msgs.length) { try { toast(msgs.join(' — ')); } catch (e) {} if (view) setSt({ notice: msgs.join(' — ') }); }
+    resolving.forEach(function (e) { pendStampTry(e, key); pendResolveBuy(e, key); });
+    clearTimeout(pendTimer); pendTimer = null;
+    if (keep.length) pendTimer = setTimeout(function () { if (key === sessionKey()) loadGroup('wallet', true).then(afterBackground); }, 16000);
+  }
+  function pendingSummary(key) { return pendList(key).map(function (e) { return { kind: e.kind, sku: e.sku, qty: e.qty, ageMs: Date.now() - e.at }; }); }
   function groupsFor(route) {
     route = route || 'store';
     var g = [];
@@ -605,17 +692,22 @@
       case 'tour-vis': ui.form.visibility = value; setSt({ form: ui.form }); return;
       case 'purchase': guard(function (done) {
         if(!fxCatalogReady()){done();setSt({notice:errText('FX_UPDATE_REQUIRED')});return;}
-        var intent = ui.selectedEffect + ':' + ui.quantity;
-        if (ui.buyIntent !== intent) { ui.buyIntent = intent; ui.buyEvent = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) { var r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16); }); }
-        var bkey = sessionKey(), bticket = openTicket;
+        var intent = ui.selectedEffect + ':' + ui.quantity, open = pendFind('buy', ui.selectedEffect, ui.quantity);
+        if (open) { ui.buyIntent = intent; ui.buyEvent = open.id; }   // R2: the same unresolved purchase -> same event id
+        else if (ui.buyIntent !== intent || !ui.buyEvent) { ui.buyIntent = intent; ui.buyEvent = eventId(); }
+        var bkey = sessionKey(), bticket = openTicket, bev = ui.buyEvent;
+        var bsku = ui.selectedEffect, bqty = ui.quantity, reused = !!open;
+        pendAdd({ id: bev, kind: 'buy', sku: bsku, qty: bqty, at: open && open.at, inflight: true }, bkey);
         ui.buying = true; setSt({ notice: 'جاري تأكيد الشراء…' });   // V159: instant feedback; the button is disabled (shopEnabled=false)
         mutationStart();
-        econ('buy', { sku: ui.selectedEffect, qty: ui.quantity, event: ui.buyEvent }).then(function (r) {
-          done(); ui.buying = false; mutationEnd();
+        econ('buy', { sku: ui.selectedEffect, qty: ui.quantity, event: ui.buyEvent }, { timeout: 12000 }).then(function (r) {
+          done(); ui.buying = false; mutationEnd(r);
+          pendAfterReply({ id: bev, kind: 'buy', sku: bsku, qty: bqty, at: (pendFind('buy', bsku, bqty, bkey) || {}).at }, r, bkey, reused);
           if (bkey !== sessionKey()) return;
+          if (!r.ok && !NOT_EXECUTED[r.error]) { setSt({ notice: 'الشراء قيد التحقق — هنتأكد من السيرفر ونقولك (ما اتخصمش مرتين لو ضغطت تاني)' }); scheduleReconcile(1500); return; }
           if (r.ok && applyMutation(r.snapshot, bkey)) {
-            ui.buyIntent = null;
-            if (view && bticket === openTicket) { var st = buildState('inventory'); st.notice = 'تم الشراء ✓ — جرّب المؤثر مجانًا هنا'; view.setState(st); }
+            ui.buyIntent = null; ui.buyEvent = null;
+            if (view && bticket === openTicket) { var st = buildState('inventory'); st.notice = reused ? 'اتأكد الشراء السابق ✓ (ما اتخصمش مرتين) — اضغط شراء تاني لو عايز كمية كمان' : 'تم الشراء ✓ — جرّب المؤثر مجانًا هنا'; view.setState(st); }
             renderPaidPicker();
           }
           else setSt({ notice: errText(r.error) });
@@ -623,12 +715,12 @@
       }); return;
       case 'daily': guard(function (done) {
         var dkey = sessionKey(); setSt({ notice: 'جاري الاستلام…' }); mutationStart();
-        econ('daily').then(function (r) { done(); mutationEnd(); if (dkey !== sessionKey()) return; if (r.ok && applyMutation(r.snapshot, dkey)) { setSt({ notice: 'استلمت المكافأة اليومية +20' }); loadGroup('missions', true).then(function () { if (view) setSt({ notice: 'استلمت المكافأة اليومية +20' }); }); } else setSt({ notice: errText(r.error) }); });
+        econ('daily').then(function (r) { done(); mutationEnd(r); if (dkey !== sessionKey()) return; if (r.ok && applyMutation(r.snapshot, dkey)) { setSt({ notice: 'استلمت المكافأة اليومية +20' }); loadGroup('missions', true).then(function () { if (view) setSt({ notice: 'استلمت المكافأة اليومية +20' }); }); } else setSt({ notice: errText(r.error) }); });
       }); return;
       case 'mission': guard(function (done) {
         var m = MISSIONS.find(function(m){return m[0]===value;}) || (/^\d+$/.test(String(value)) ? MISSIONS[Number(value)] : null); if (!m) { done(); return; }
         var mkey = sessionKey(); setSt({ notice: 'جاري الاستلام…' }); mutationStart();
-        econ('mission', { mission: m[0] }).then(function (r) { done(); mutationEnd(); if (mkey !== sessionKey()) return; if (r.ok && applyMutation(r.snapshot, mkey)) { loadGroup('missions', true).then(function () { if (view) setSt({ notice: 'مبروك! مكافأة المهمة اتضافت' }); }); } else setSt({ notice: errText(r.error) }); });
+        econ('mission', { mission: m[0] }).then(function (r) { done(); mutationEnd(r); if (mkey !== sessionKey()) return; if (r.ok && applyMutation(r.snapshot, mkey)) { loadGroup('missions', true).then(function () { if (view) setSt({ notice: 'مبروك! مكافأة المهمة اتضافت' }); }); } else setSt({ notice: errText(r.error) }); });
       }); return;
       case 'theme': {
         var ok = false;
@@ -738,7 +830,9 @@
     var chip = $('#khCoinChip');
     if (chip) {
       var text = snapKnown() ? Number(raw.coins || 0).toLocaleString('en') : '—';
-      chip.dataset.src = !snapKnown() ? '' : lastSnapOk ? 'server' : 'cache';   // V159: cached = last server-confirmed value of this account
+      chip.dataset.src = !snapKnown() ? '' : lastSnapOk ? 'server' : 'cache';
+      chip.style.opacity = chip.dataset.src === 'cache' ? '0.6' : '';   // R2: a cached value is shown dimmed until the server confirms it
+      chip.title = chip.dataset.src === 'cache' ? 'آخر رصيد مؤكد — جاري التحديث' : '';   // V159: cached = last server-confirmed value of this account
       chip.style.setProperty('--coin-chars', String(Math.max(3,text.length)));
       var number = chip.querySelector('.kh-coin-value');
       if (number) number.textContent = text;
@@ -900,12 +994,14 @@
     x.onclick=cancel.onclick=closeProfilePurchase;host.addEventListener('click',function(e){if(e.target===host)closeProfilePurchase();});
     confirm.onclick=function(){
       if(fxBuyPending||key!==sessionKey()||confirm.disabled)return;
-      var intent=key+':'+f.sku+':'+qty,event=fxBuyEvents.get(intent)||eventId();fxBuyEvents.set(intent,event);fxBuyPending=true;status.textContent='جاري تأكيد الشراء…';paint();renderPaidPicker();mutationStart();
-      econ('buy',{sku:f.sku,qty:qty,event:event}).then(function(r){
-        fxBuyPending=false;mutationEnd();
+      var intent=key+':'+f.sku+':'+qty,open=pendFind('buy',f.sku,qty,key),reused=!!open,event=(open&&open.id)||fxBuyEvents.get(intent)||eventId();fxBuyEvents.set(intent,event);fxBuyPending=true;
+      pendAdd({id:event,kind:'buy',sku:f.sku,qty:qty,at:open&&open.at,inflight:true},key);status.textContent='جاري تأكيد الشراء…';paint();renderPaidPicker();mutationStart();
+      econ('buy',{sku:f.sku,qty:qty,event:event},{timeout:12000}).then(function(r){
+        fxBuyPending=false;mutationEnd(r);
+        pendAfterReply({id:event,kind:'buy',sku:f.sku,qty:qty,at:(pendFind('buy',f.sku,qty,key)||{}).at},r,key,reused);
         if(key!==sessionKey()){closeProfilePurchase();return;}
-        if(r.ok){fxBuyEvents.delete(intent);applyFxSnapshot(r.snapshot,key);closeProfilePurchase();renderPaidPicker();fxNote('تم الشراء ✓ — المؤثر جاهز للإرسال');toast('تم شراء '+f.name+' ✓');}
-        else{if(!['TIMEOUT','CLOSED','WS','ECONOMY_TEMPORARY'].includes(r.error))fxBuyEvents.delete(intent);status.textContent=errText(r.error);paint();renderPaidPicker();}
+        if(r.ok){fxBuyEvents.delete(intent);applyFxSnapshot(r.snapshot,key);closeProfilePurchase();renderPaidPicker();fxNote(reused?'اتأكد الشراء السابق ✓ (ما اتخصمش مرتين) — اشتري تاني لو عايز كمية كمان':'تم الشراء ✓ — المؤثر جاهز للإرسال');toast('تم شراء '+f.name+' ✓');}
+        else{if(NOT_EXECUTED[r.error])fxBuyEvents.delete(intent);status.textContent=NOT_EXECUTED[r.error]?errText(r.error):errText(r.error)+' — الشراء قيد التحقق؛ الضغط تاني يعيد نفس العملية من غير خصم مكرر';paint();renderPaidPicker();if(!NOT_EXECUTED[r.error])scheduleReconcile(1500);}
       });
     };
     document.body.appendChild(host);fxPurchase=host;paint();confirm.focus();
@@ -943,8 +1039,10 @@
       if(localFxMatch!==match){localFxMatch=match;localFxEvents.clear();}
       var intent=key+':'+sku+':'+target.fxPos,ev=localFxEvents.get(intent)||eventId();localFxEvents.set(intent,ev);
       var pending={event:ev,key:key,fx:id,local:true};fxPending=pending;window.fxLastSentAt=now;window.ensureAudio();fxNote('جاري تأكيد الاستخدام…');renderPaidPicker();mutationStart();
-      econ('consume_local_fx',{sku:sku,event:ev}).then(function(r){
-        if(fxPending===pending)fxPending=null;mutationEnd();
+      pendAdd({id:ev,kind:'local_fx',sku:sku,inflight:true},key);
+      econ('consume_local_fx',{sku:sku,event:ev},{timeout:12000}).then(function(r){
+        pendSettle(ev,r,key);if(!(r.ok||NOT_EXECUTED[r.error]))pendAdd({id:ev,kind:'local_fx',sku:sku,inflight:false},key);
+        if(fxPending===pending)fxPending=null;mutationEnd(r);
         if(key!==sessionKey())return;
         if(r.ok){localFxEvents.delete(intent);applyFxSnapshot(r.snapshot,key);if(window.gameMode==='cpu'&&window.S===match&&!match.over){if(window.plTarget&&window.plTarget.fxPos===target.fxPos)window.plClose();window.fxPlayScene('me',target.fxPos,id);}toast('تم استخدام المؤثر ✓');}
         else{if(!['TIMEOUT','CLOSED','WS','ECONOMY_TEMPORARY'].includes(r.error))localFxEvents.delete(intent);fxNote(errText(r.error));scheduleReconcile(50);}
@@ -953,16 +1051,16 @@
     }
     if(window.gameMode!=='online'||window.onlinePhase!=='playing'||!Number.isInteger(target.fxAbs)||target.fxAbs===window.mySeat||!window.ws||window.ws.readyState!==1){fxNote('المؤثرات تستخدم أثناء مباراة أونلاين متصلة');return;}
     var ev=eventId();window.fxLastSentAt=now;window.ensureAudio();
-    var pending={event:ev,fx:id,key:key,sku:sku,gen0:mutGen};fxPending=pending;mutationStart();
-    pending.timer=setTimeout(function(){if(fxPending===pending){fxPending=null;mutationEnd();renderPaidPicker();toast('لم يصل تأكيد المؤثر — تحقق من مقتنياتك');}},12000);
-    if(window.wsSend({t:'fx',fx:id,to:target.fxAbs,event:ev,fxCatalogVersion:FX_CATALOG_VERSION})===false){clearTimeout(pending.timer);fxPending=null;mutationEnd();fxNote(errText('CLOSED'));renderPaidPicker();return;}
+    var pending={event:ev,fx:id,key:key,sku:sku,gen0:mutGen};fxPending=pending;mutationStart();pendAdd({id:ev,kind:'online_fx',sku:sku,inflight:true},key);
+    pending.timer=setTimeout(function(){if(fxPending===pending){fxPending=null;pendAdd({id:ev,kind:'online_fx',sku:sku,inflight:false},key);mutationEnd();renderPaidPicker();toast('لم يصل تأكيد المؤثر — تحقق من مقتنياتك');}},12000);
+    if(window.wsSend({t:'fx',fx:id,to:target.fxAbs,event:ev,fxCatalogVersion:FX_CATALOG_VERSION})===false){clearTimeout(pending.timer);fxPending=null;pendDrop(ev,key);mutationEnd();fxNote(errText('CLOSED'));renderPaidPicker();return;}
     fxNote('جاري تأكيد الاستخدام…');renderPaidPicker();window.plClose();
   }
   window.fxSend=function(id){sendPaidFx(id,window.plTarget);};
   if(typeof nativeMessage==='function')window.onlineOnMessage=function(m){
     var pending=fxPending,matched=pending&&!pending.local&&pending.key===sessionKey()&&m&&((m.t==='fx'&&m.from===window.mySeat&&m.event===pending.event)||(m.t==='fx-denied'&&(m.event===pending.event||(!m.event&&m.fx===pending.fx))));
     if(matched){
-      clearTimeout(pending.timer);fxPending=null;
+      clearTimeout(pending.timer);fxPending=null;pendDrop(pending.event,pending.key);
       // V159: the echo is the server's proof of exactly one debit for this event: show it now (unless a newer
       // server snapshot already arrived meanwhile), then a background read confirms the exact inventory.
       if(m.t==='fx'&&raw&&raw.inventory&&pending.gen0===mutGen&&Number(raw.inventory[pending.sku])>0){raw.inventory=Object.assign({},raw.inventory);raw.inventory[pending.sku]=Number(raw.inventory[pending.sku])-1;mutGen++;}
@@ -1027,6 +1125,7 @@
     refreshForRoute(view ? view._route : 'store', true, function () { if (view) setSt({}); });
   }
   setInterval(onAuthMaybeChanged, 250);
+  ['pointerdown', 'keydown', 'focusin'].forEach(function (ev) { document.addEventListener(ev, function () { try { warmLink(); } catch (e) {} }, { capture: true, passive: true }); });
   if (typeof window.acctSaveSession === 'function') {
     var nativeSave = window.acctSaveSession;
     window.acctSaveSession = function () { var r = nativeSave.apply(this, arguments); setTimeout(onAuthMaybeChanged, 0); return r; };
@@ -1043,7 +1142,7 @@
   // The real startMatch/showModal remain untouched: dealing and round transitions
   // are native. Prince artwork is applied only to the final match result above.
   window.KHX = { open: openExt, close: closeExt, refresh: refreshAll, scene: showScene, _view: function () { return view; },
-    _perf: function () { return { src: snapSrc, known: snapKnown(), server: lastSnapOk, coins: raw && raw.coins, inv: raw && raw.inventory, link: !!link && link.ws.readyState, inflight: inflightMut, key: activeSessionKey }; },
+    _perf: function () { return { src: snapSrc, known: snapKnown(), server: lastSnapOk, coins: raw && raw.coins, inv: raw && raw.inventory, link: !!link && link.ws.readyState, linkKey: link && link.key, linkPending: link ? link.pending.size : 0, linkQueue: link ? link.queue.length : 0, sockets: { opened: linkStats.opened, closed: linkStats.closed }, inflight: inflightMut, key: activeSessionKey, pending: pendingSummary(), pendPersistFailed: pendPersistFailed }; },
     _go: function (id, route) { ui.tournamentId = id; return refreshDetail().then(function () { if (view) { view.navigate(route); setSt({ tournamentId: id }); } }); } };
 })();
 

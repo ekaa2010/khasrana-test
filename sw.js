@@ -1,5 +1,5 @@
 /* Production service worker — scope-safe on GitHub Pages project URLs. */
-var CACHE = 'khasrana-staging-v159-r1';
+var CACHE = 'khasrana-staging-v159-r2';
 var scope = self.registration.scope;
 var root = new URL('',scope).href;
 var index = new URL('index.html',scope).href;
