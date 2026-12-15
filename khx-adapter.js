@@ -410,6 +410,11 @@
     try { if (merged.length) { localStorage.setItem(sk, JSON.stringify(merged)); pendPersistFailed = false; } else localStorage.removeItem(sk); }
     catch (e) { pendPersistFailed = true; if (!pendWarned) { pendWarned = true; try { toast('تنبيه: مش قادر أحفظ العمليات المعلقة على الجهاز — لو قفلت اللعبة دلوقتي ممكن ما تتسترجعش'); } catch (x) {} } }
     return merged; }
+  // Review fix (2026-12-15): while the persist-failure flag is set, a purchase gate re-probes storage
+  // with a real write under the pending-key prefix: storage that recovered clears the flag and the
+  // purchase proceeds; storage still broken keeps the block. (With an empty pending list pendSave
+  // never runs again, so without this probe the flag could outlive a transient failure.)
+  function pendStorageBlocked(key) { if (!pendPersistFailed) return false; try { var pk = pendStoreKey(key) + 'p'; localStorage.setItem(pk, '1'); localStorage.removeItem(pk); pendPersistFailed = false; } catch (e) {} return pendPersistFailed; }
   function pendAdd(e, key) { var sk = pendStoreKey(key); if (pendGone[sk]) delete pendGone[sk][e.id]; var l = pendList(key).filter(function (x) { return x.id !== e.id; }); e.at = e.at || Date.now(); e.page = PAGE_ID;   // 'inflight' only counts inside the page that sent it
     l.push(e); pendSave(l, key); }
   function pendDrop(id, key) { var sk = pendStoreKey(key), op = pendList(key).filter(function (x) { return x.id === id; })[0];
@@ -727,7 +732,7 @@
       case 'purchase': guard(function (done) {
         if(!fxCatalogReady()){done();setSt({notice:errText('FX_UPDATE_REQUIRED')});return;}
         var intent = ui.selectedEffect + ':' + ui.quantity, open = pendFind('buy', ui.selectedEffect, ui.quantity);
-        if (!open && pendPersistFailed) { done(); setSt({ notice: 'التخزين مش متاح على الجهاز — وقّفت الشراء الجديد لحد ما التخزين يرجع، عشان ما تضيعش عملية معلقة' }); return; }
+        if (!open && pendStorageBlocked(sessionKey())) { done(); setSt({ notice: 'التخزين مش متاح على الجهاز — وقّفت الشراء الجديد لحد ما التخزين يرجع، عشان ما تضيعش عملية معلقة' }); return; }
         if (!open && pendList(sessionKey()).length >= 20) { done(); setSt({ notice: 'عندك عمليات معلقة كتير لسه ما اتحسمتش — استنى لما تتأكد وحاول تاني' }); return; }
         if (open) { ui.buyIntent = intent; ui.buyEvent = open.id; }   // R2: the same unresolved purchase -> same event id
         else if (ui.buyIntent !== intent || !ui.buyEvent || pendRetired[ui.buyEvent]) { ui.buyIntent = intent; ui.buyEvent = eventId(); }   // A3: a settled event is retired — a fresh tap is a fresh purchase
@@ -1032,7 +1037,7 @@
       if(fxBuyPending||key!==sessionKey()||confirm.disabled)return;
       var intent=key+':'+f.sku+':'+qty,open=pendFind('buy',f.sku,qty,key),reused=!!open,memo=fxBuyEvents.get(intent);
       if(memo&&pendRetired[memo]){fxBuyEvents.delete(intent);memo=null;}   // A3: settled event retired — fresh purchase, fresh id
-      if(!open&&pendPersistFailed){status.textContent='التخزين مش متاح على الجهاز — وقّفت الشراء الجديد لحد ما التخزين يرجع، عشان ما تضيعش عملية معلقة';return;}
+      if(!open&&pendStorageBlocked(key)){status.textContent='التخزين مش متاح على الجهاز — وقّفت الشراء الجديد لحد ما التخزين يرجع، عشان ما تضيعش عملية معلقة';return;}
       if(!open&&pendList(key).length>=20){status.textContent='عندك عمليات معلقة كتير لسه ما اتحسمتش — استنى لما تتأكد وحاول تاني';return;}
       var event=(open&&open.id)||memo||eventId();fxBuyEvents.set(intent,event);fxBuyPending=true;
       pendAdd({id:event,kind:'buy',sku:f.sku,qty:qty,at:open&&open.at,inflight:true},key);status.textContent='جاري تأكيد الشراء…';paint();renderPaidPicker();mutationStart();
