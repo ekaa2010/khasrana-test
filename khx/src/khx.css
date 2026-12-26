@@ -911,3 +911,11 @@ html:is([data-skin="a22"],[data-skin="a23"]) #khxHost{background:var(--v154-trac
 html:is([data-skin="a22"],[data-skin="a23"]) #khxToast{background:var(--v154-secondary)!important;border-color:var(--v154-rim)!important;color:var(--v154-text)!important}
 html[data-app="a21"]:is([data-skin="a22"],[data-skin="a23"]) #matchPanel #rematchYesBtn{background:var(--v154-primary)!important;color:var(--v154-ink)!important;border-color:var(--v154-rim)!important}
 html[data-app="a21"]:is([data-skin="a22"],[data-skin="a23"]) #matchPanel #rematchNoBtn{background:var(--v154-secondary)!important;color:var(--v154-text)!important;border-color:var(--v154-rim)!important}
+/* ===== V160 design fixes — rose-cafe & carnival only (café untouched) ===== */
+/* page art (store / wallet / missions): it was a small picture in a big empty box */
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) .themed-hero{min-height:40cqw;padding:1.5cqw 3cqw}
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) .themed-hero img{height:37cqw;max-width:78%;filter:drop-shadow(0 1.5cqw 2cqw #0007)}
+/* wallet «شحن العملات»: the main action, sized like the café design's big button */
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) button[data-value="coin-packs"]{min-height:max(56px,15cqw)!important;height:auto!important;font-size:max(19px,5.2cqw)!important;font-weight:900;border-radius:4.5cqw;box-shadow:0 1.2cqw 0 #0005,inset 0 .6cqw 0 #fff4}
+/* full-width bars kept off the screen edges */
+.khx:is([data-theme="rose-cafe"],[data-theme="carnival"]) :is(button.wide,a.wide){width:92%;box-sizing:border-box;margin-left:auto;margin-right:auto;min-height:max(46px,12cqw)}
