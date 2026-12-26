@@ -15935,7 +15935,8 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
 </style>
 <style id="v160-css">
 /* ===== V160: «دوّر على خصم» entry in the online hub (all three designs) ===== */
-html[data-app="a21"] #onlineSetup.ref-v2-collapsed .ref-v2-online-stage{aspect-ratio:898/1960}
+html[data-app="a21"] #onlineSetup.ref-v2-collapsed .ref-v2-online-stage{aspect-ratio:898/1960;width:min(100%,520px,calc(100vh * 898 / 1960));width:min(100%,520px,calc(100dvh * 898 / 1960))}
+/* V160.1 (D1): on short screens (e.g. 360×640) the whole hub scales down a little so all four entries fit without scrolling; tall phones are unchanged */
 html[data-app="a21"] #onlineSetup.ref-v2-collapsed #hubGoMatch{--x:22;--y:977;--w:856;--h:200;--art:none}
 html[data-app="a21"] #onlineSetup.ref-v2-collapsed #hubGoCreate{--y:1187}
 html[data-app="a21"] #onlineSetup.ref-v2-collapsed #hubGoRooms{--y:1387}
@@ -20316,7 +20317,7 @@ html[data-app="a21"]:is([data-skin="a22"],[data-skin="a23"]) #onlineSetup .hub-t
       document.querySelectorAll("#mmPick .mm-mode").forEach(function(b){ var on = b.getAttribute("data-mm") === mode; b.classList.toggle("selected", on); b.setAttribute("aria-checked", on ? "true" : "false"); });
       mmMsg("");
       if (mode === "ranked" && !mmIsAccount()) mmMsg("المصنّف للحسابات المسجلة بس — سجّل دخولك الأول من «حسابي».");
-      if (mode === "ranked" && mm.rankedOn === false) mmMsg("المصنّف هيفتح قريب — جرّب السريع دلوقتي.");
+      else if (mode === "ranked" && mm.rankedOn === false) mmMsg("المصنّف هيفتح قريب — جرّب السريع دلوقتي.");   // V160.1 (D2): a guest always sees the account message
     }
     function mmSocket(onOpen){
       if (mm.ws && mm.ws.readyState <= 1){ if (mm.ws.readyState === 1) onOpen(); else mm.ws.addEventListener("open", onOpen, { once: true }); return; }
@@ -20341,11 +20342,11 @@ html[data-app="a21"]:is([data-skin="a22"],[data-skin="a23"]) #onlineSetup .hub-t
     }
     function mmStart(){
       if (mm.state === "searching" || mm.state === "found") return;
+      if (mm.mode === "ranked" && !mmIsAccount()){ mmMsg("المصنّف للحسابات المسجلة بس — سجّل دخولك الأول من «حسابي»."); return; }
+      if (mm.mode === "ranked" && mm.rankedOn === false){ mmMsg("المصنّف هيفتح قريب — جرّب السريع دلوقتي."); return; }
       var name = getOnlineName();
       if (!name && typeof acctProfile !== "undefined" && acctProfile && acctProfile.display_name){ var inp = $("onlineName"); if (inp) inp.value = acctProfile.display_name; name = getOnlineName(); }
       if (!name){ mmMsg("اكتب اسمك الأول من «تغيير الصورة» في شاشة العب أونلاين."); return; }
-      if (mm.mode === "ranked" && !mmIsAccount()){ mmMsg("المصنّف للحسابات المسجلة بس — سجّل دخولك الأول من «حسابي»."); return; }
-      if (mm.mode === "ranked" && mm.rankedOn === false){ mmMsg("المصنّف هيفتح قريب — جرّب السريع دلوقتي."); return; }
       $("mmStartBtn").disabled = true; mmMsg("");
       acctEnsureFreshToken().then(function(){
         mmSocket(function(){
@@ -23482,6 +23483,10 @@ html[data-app="a21"]:is([data-skin="a22"],[data-skin="a23"]) #onlineSetup .hub-t
       });
     });
     $("startBtn").addEventListener("click", function(){
+      /* V160.1 (D3 hardening): this is the COMPUTER-match button. It only acts while its own setup screen is open,
+         so a press that reaches it while the player is in an online room (hidden button) can never start a
+         computer match and leave the room's other player waiting in the lobby. */
+      if ($("startSetup").hidden || !$("startMenu").classList.contains("show")) return;
       ensureAudio(); playCardSound();
       gameStarted = true;
       $("startMenu").classList.remove("show");
@@ -31511,9 +31516,9 @@ window.addEventListener("load", function(){
   }, 2600);
 });
 </script>
-<link rel="stylesheet" href="khx/src/khx.css?rev=160s">
-<script src="khx/src/khx.js?rev=160s"></script>
-<script src="khx/catalog.js?rev=160s"></script>
-<script src="khx-adapter.js?rev=160s"></script>
+<link rel="stylesheet" href="khx/src/khx.css?rev=160sb">
+<script src="khx/src/khx.js?rev=160sb"></script>
+<script src="khx/catalog.js?rev=160sb"></script>
+<script src="khx-adapter.js?rev=160sb"></script>
 </body>
 </html>
