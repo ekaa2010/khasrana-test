@@ -15933,6 +15933,83 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
   #startSetup .view-body{overflow-y:auto;}
 }
 </style>
+<style id="v160-css">
+/* ===== V160: «دوّر على خصم» entry in the online hub (all three designs) ===== */
+html[data-app="a21"] #onlineSetup.ref-v2-collapsed .ref-v2-online-stage{aspect-ratio:898/1960}
+html[data-app="a21"] #onlineSetup.ref-v2-collapsed #hubGoMatch{--x:22;--y:977;--w:856;--h:200;--art:none}
+html[data-app="a21"] #onlineSetup.ref-v2-collapsed #hubGoCreate{--y:1187}
+html[data-app="a21"] #onlineSetup.ref-v2-collapsed #hubGoRooms{--y:1387}
+html[data-app="a21"] #onlineSetup.ref-v2-collapsed #hubGoCode{--y:1590}
+/* café (default design): the other entries are painted art; this one is drawn in the same palette with live text */
+html[data-app="a21"]:not([data-skin="a22"]):not([data-skin="a23"]) #onlineSetup.ref-v2-collapsed #hubGoMatch{
+  display:flex;align-items:center;gap:calc(34 * var(--u));padding:0 calc(46 * var(--u));direction:rtl;
+  background:radial-gradient(120% 140% at 85% 0%,#7a4a22 0%,#4a2c15 45%,#2a180c 100%);
+  border:calc(4 * var(--u)) solid #d9a35a;border-radius:calc(36 * var(--u));
+  box-shadow:inset 0 0 0 calc(3 * var(--u)) #6b4220,inset 0 calc(6 * var(--u)) calc(18 * var(--u)) #ffd28a33,0 calc(8 * var(--u)) calc(22 * var(--u)) #0009;overflow:hidden}
+html[data-app="a21"]:not([data-skin="a22"]):not([data-skin="a23"]) #onlineSetup.ref-v2-collapsed #hubGoMatch>*{opacity:1}
+html[data-app="a21"]:not([data-skin="a22"]):not([data-skin="a23"]) #onlineSetup.ref-v2-collapsed #hubGoMatch .hub-entry-ico{
+  width:calc(118 * var(--u));height:calc(118 * var(--u));flex:none;display:grid;place-items:center;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#ffe6a8,#e2a54c 55%,#9b5f22);color:#3a210d;box-shadow:0 0 0 calc(4 * var(--u)) #f6d08a66,0 0 calc(24 * var(--u)) #ffc25e66}
+html[data-app="a21"]:not([data-skin="a22"]):not([data-skin="a23"]) #onlineSetup.ref-v2-collapsed #hubGoMatch .hub-entry-ico svg{width:calc(66 * var(--u));height:calc(66 * var(--u))}
+html[data-app="a21"]:not([data-skin="a22"]):not([data-skin="a23"]) #onlineSetup.ref-v2-collapsed #hubGoMatch .hub-entry-txt{display:flex;flex-direction:column;align-items:flex-start;text-align:right;min-width:0}
+html[data-app="a21"]:not([data-skin="a22"]):not([data-skin="a23"]) #onlineSetup.ref-v2-collapsed #hubGoMatch .hub-entry-title{font-size:calc(62 * var(--u));font-weight:900;line-height:1.15;color:#ffe7b0;text-shadow:0 calc(3 * var(--u)) 0 #2a1608,0 0 calc(18 * var(--u)) #ffb34d55}
+html[data-app="a21"]:not([data-skin="a22"]):not([data-skin="a23"]) #onlineSetup.ref-v2-collapsed #hubGoMatch .hub-entry-sub{font-size:calc(32 * var(--u));font-weight:700;color:#e8cf9c;opacity:1;margin-top:calc(6 * var(--u))}
+.hub-match-new{position:absolute;top:calc(14 * var(--u,1px));left:calc(18 * var(--u,1px));padding:2px 9px;border-radius:999px;font-size:11px;font-weight:900;background:#e8b24a;color:#2a1608;box-shadow:0 2px 6px #0006}
+html[data-app="a21"] #onlineSetup.ref-v2-collapsed #hubGoMatch .hub-match-new{opacity:1;font-size:calc(26 * var(--u));padding:calc(4 * var(--u)) calc(18 * var(--u))}
+html[data-skin="a22"] .hub-match-new{background:#e7a2b4;color:#3d0f1d}
+html[data-skin="a23"] .hub-match-new{background:#ffd34d;color:#3b1356}
+/* rose / carnival: the entry follows each design's own card style; make it the highlighted one */
+html[data-app="a21"]:is([data-skin="a22"],[data-skin="a23"]) #onlineSetup.ref-v2-collapsed #hubGoMatch{box-shadow:0 0 0 2px var(--kh-accent,#e8b24a),0 6px 18px #0007}
+/* ===== V160 design fixes (rose / carnival) ===== */
+/* back button: the word «رجوع» spilled out of the round button; keep the arrow only (as in the café design) */
+html[data-app="a21"]:is([data-skin="a22"],[data-skin="a23"]) #onlineSetup #onlineBackBtn{font-size:0;width:42px;height:42px;min-width:42px;justify-content:center;align-items:center}
+html[data-app="a21"]:is([data-skin="a22"],[data-skin="a23"]) #onlineSetup #onlineBackBtn .bb-arrow{display:inline-block!important;opacity:1!important;font-size:22px!important;line-height:1;color:var(--kh-text,#fff)}
+html[data-app="a21"]:is([data-skin="a22"],[data-skin="a23"]) #onlineSetup #onlineBackBtn .bb-word{display:none!important}
+/* «العب مع صحابك» headline: was 16 px on two lines; one bold line like the café design */
+html[data-app="a21"]:is([data-skin="a22"],[data-skin="a23"]) #onlineSetup.ref-v2-collapsed .hub-headline{font-size:calc(66 * var(--u));line-height:1.2;font-weight:900;white-space:nowrap;justify-content:center;align-items:center;text-shadow:0 2px 0 #0008,0 0 14px #0006}
+html[data-app="a21"]:is([data-skin="a22"],[data-skin="a23"]) #onlineSetup .hub-title{font-size:21px;font-weight:900}
+/* ===== V160 touch targets: at least 44 px to tap (visuals unchanged: an invisible hit area) ===== */
+#homeNotifFriends,#homeNotifInvites,#homeGearBtn,#acctCopyCodeBtn,#onlineBackBtn{touch-action:manipulation}
+#homeNotifFriends::after,#homeNotifInvites::after,#homeGearBtn::after,#onlineSetup.ref-v2-collapsed #onlineBackBtn::after{content:"";position:absolute;inset:-8px;display:block!important}
+/* ===== V160 matchmaking page ===== */
+#mmPage [hidden]{display:none!important}
+#mmPage .mm-av svg{width:100%;height:100%;display:block}
+#mmPage .mm-card{display:flex;flex-direction:column;gap:12px;text-align:center}
+#mmPage .mm-modes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#mmPage .mm-mode{display:flex;flex-direction:column;align-items:center;gap:4px;min-height:112px;padding:12px 8px;border-radius:16px;border:2px solid var(--kh-line,#a0703c);background:var(--kh-surface,#2a1a10);color:var(--kh-text,#fbebc0);font:inherit;cursor:pointer;transition:transform .12s,border-color .12s}
+#mmPage .mm-mode b{font-size:19px;font-weight:900}
+#mmPage .mm-mode small{font-size:12.5px;font-weight:700;opacity:.8;line-height:1.35}
+#mmPage .mm-mode-ico{font-size:28px;line-height:1}
+#mmPage .mm-mode.selected{border-color:var(--kh-accent,#e8b24a);box-shadow:0 0 0 2px var(--kh-accent,#e8b24a),0 0 18px #e8b24a44;transform:translateY(-1px)}
+#mmPage .mm-mode:active{transform:scale(.98)}
+#mmPage .mm-rank{font-weight:900;font-size:15px;color:var(--kh-accent,#e8b24a)}
+#mmPage .mm-rules{margin:0;padding:0 18px 0 0;text-align:right;font-size:13.5px;line-height:1.7;opacity:.9}
+#mmPage .mm-cta{min-height:54px;font-size:19px;font-weight:900;width:100%}
+#mmPage .mm-sec{min-height:46px;width:100%;font-weight:800}
+#mmPage .mm-big{font-size:24px;font-weight:900}
+#mmPage .mm-timer{font-size:34px;font-weight:900;font-variant-numeric:tabular-nums;letter-spacing:1px}
+#mmPage .mm-hint{font-size:13px;opacity:.85;min-height:18px}
+#mmPage .mm-offer{border:1px dashed var(--kh-line,#a0703c);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px}
+#mmPage .mm-offer p{margin:0;font-weight:800}
+#mmPage .mm-spin{position:relative;height:110px;margin:6px auto 0;width:140px}
+#mmPage .mm-spin i{position:absolute;left:50%;top:10px;width:56px;height:82px;margin-left:-28px;border-radius:9px;background:linear-gradient(160deg,#fff7e3,#e9d6aa);border:2px solid #c7953f;box-shadow:0 6px 14px #0007;transform-origin:50% 120%;animation:mmFan 1.6s ease-in-out infinite}
+#mmPage .mm-spin i:nth-child(2){animation-delay:.2s}#mmPage .mm-spin i:nth-child(3){animation-delay:.4s}
+@keyframes mmFan{0%,100%{transform:rotate(0)}50%{transform:rotate(var(--r,18deg))}}
+#mmPage .mm-spin i:nth-child(1){--r:-22deg}#mmPage .mm-spin i:nth-child(3){--r:22deg}
+@media (prefers-reduced-motion:reduce){#mmPage .mm-spin i{animation:none}}
+#mmPage .mm-vs{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px}
+#mmPage .mm-player{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px;border-radius:16px;background:var(--kh-surface,#2a1a10);border:1.5px solid var(--kh-line,#a0703c);min-width:0}
+#mmPage .mm-player b{font-size:16px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#mmPage .mm-av{width:64px;height:64px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#0003;border:3px solid var(--kh-accent,#e8b24a)}
+#mmPage .mm-av img,#mmPage .mm-av .avatar{width:100%;height:100%;object-fit:cover}
+#mmPage .mm-av-q{font-size:28px;font-weight:900}
+#mmPage .mm-div{font-size:12.5px;font-weight:800;opacity:.85}
+#mmPage .mm-vs-mark{font-size:22px;font-weight:900;color:var(--kh-accent,#e8b24a)}
+#mmPage .mm-count{font-size:40px;font-weight:900;font-variant-numeric:tabular-nums}
+#mmPage .mm-msg{min-height:20px;font-weight:800}
+.mm-rating-line{margin:6px auto;padding:8px 12px;border-radius:12px;font-weight:900;text-align:center;background:#0004}
+.mm-rating-line.up{color:#7be29a}.mm-rating-line.down{color:#ff9b8a}
+</style>
 </head>
   <body>
     <!-- ============ Splash: shown once per page load, ~2s, then fades ============ -->
@@ -16416,7 +16493,7 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
           <div class="start-view" id="onlineSetup" hidden>
             <div class="ref-v2-online-stage">
             <div class="setup-head hub-head">
-              <button class="back-btn rv2-sprite" id="onlineBackBtn" type="button" aria-label="رجوع لاختيار طريقة اللعب"><span class="bb-arrow" aria-hidden="true">→</span> رجوع</button>
+              <button class="back-btn rv2-sprite" id="onlineBackBtn" type="button" aria-label="رجوع لاختيار طريقة اللعب"><span class="bb-arrow" aria-hidden="true">→</span><span class="bb-word"> رجوع</span></button>
               <div class="start-sec hub-title">العب أونلاين <span class="ds-presence" aria-hidden="true"></span></div>
             </div>
             <div class="view-body">
@@ -16458,6 +16535,12 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
               <span class="ds-tourney-art"><img class="ds-trophy-img" data-asset="trophy" alt="" draggable="false"></span>
             </button>
 
+            <!-- V160: «دوّر على خصم» — matchmaking (quick / ranked). -->
+            <button class="hub-entry rv2-sprite hub-match" id="hubGoMatch" type="button">
+              <span class="hub-entry-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.4 15.4L21 21"/></svg></span>
+              <span class="hub-entry-txt"><span class="hub-entry-title">دوّر على خصم</span><span class="hub-entry-sub">مباراة سريعة أو مصنّفة — في ثواني</span></span>
+              <span class="hub-match-new" aria-hidden="true">جديد</span>
+            </button>
             <!-- The three hub entries — the same actions the v71 tabs
                  and the hidden open-rooms button always ran. -->
             <button class="hub-entry rv2-sprite" id="hubGoCreate" type="button">
@@ -17597,6 +17680,59 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
 
     <!-- Brief rules summary (opened by «Rules» on the home game card);
          the full rules live in the ☰ menu. -->
+    <!-- V160: matchmaking page (quick / ranked 1v1) -->
+    <div class="page" id="mmPage" style="z-index:88" aria-labelledby="mmTitle">
+      <div class="page-bar">
+        <button class="back-btn" id="mmBackBtn" type="button" aria-label="رجوع"><span class="bb-arrow" aria-hidden="true">→</span> رجوع</button>
+        <h2 class="page-title" id="mmTitle">🔎 دوّر على خصم</h2>
+      </div>
+      <div class="page-body">
+        <div class="modal mm-card">
+          <div id="mmPick">
+            <div class="start-sec">نوع المباراة</div>
+            <div class="mm-modes" role="radiogroup" aria-label="نوع المباراة">
+              <button type="button" class="mm-mode selected" data-mm="quick" role="radio" aria-checked="true">
+                <span class="mm-mode-ico" aria-hidden="true">⚡</span><b>سريع</b><small>أي لاعب • مش بيأثر على تصنيفك</small>
+              </button>
+              <button type="button" class="mm-mode" data-mm="ranked" role="radio" aria-checked="false">
+                <span class="mm-mode-ico" aria-hidden="true">🏆</span><b>مصنّف</b><small id="mmRankedSub">1 ضد 1 • بيغيّر تصنيفك</small>
+              </button>
+            </div>
+            <div class="mm-rank" id="mmRankLine" hidden></div>
+            <ul class="mm-rules">
+              <li>لاعبين اتنين • هدف الماتش 100 • نفس قواعد خسرانة</li>
+              <li>لما نلاقي خصم، الاتنين بيدوسوا «جاهز» خلال 10 ثواني</li>
+              <li>المغادرة بعد 75% من الماتش بتتحسب خسارة</li>
+            </ul>
+            <button class="btn primary start-go ds-btn-copper mm-cta" id="mmStartBtn" type="button">ابدأ البحث</button>
+          </div>
+          <div id="mmSearch" hidden>
+            <div class="mm-spin" aria-hidden="true"><i></i><i></i><i></i></div>
+            <div class="mm-big" id="mmSearchTitle">بندوّر على خصم…</div>
+            <div class="mm-timer" id="mmTimer" aria-live="off">00:00</div>
+            <div class="mm-hint" id="mmHint"></div>
+            <div id="mmBotOffer" class="mm-offer" hidden>
+              <p>مفيش لاعبين كفاية دلوقتي.</p>
+              <button class="btn primary mm-cta" id="mmBotBtn" type="button">العب ضد الكمبيوتر دلوقتي</button>
+              <button class="btn mm-sec" id="mmKeepBtn" type="button">كمّل استنى</button>
+            </div>
+            <button class="btn mm-sec" id="mmCancelBtn" type="button">إلغاء البحث</button>
+          </div>
+          <div id="mmFound" hidden>
+            <div class="mm-big">لقينا خصم!</div>
+            <div class="mm-vs">
+              <div class="mm-player" id="mmMe"></div>
+              <div class="mm-vs-mark" aria-hidden="true">VS</div>
+              <div class="mm-player" id="mmOpp"></div>
+            </div>
+            <div class="mm-count" id="mmCount" aria-live="polite">10</div>
+            <button class="btn primary start-go ds-btn-copper mm-cta" id="mmAcceptBtn" type="button">جاهز</button>
+            <button class="btn mm-sec" id="mmDeclineBtn" type="button">مش دلوقتي</button>
+          </div>
+          <p class="online-status mm-msg" id="mmMsg" role="status"></p>
+        </div>
+      </div>
+    </div>
     <div class="page" id="rulesOverlay" style="z-index:86">
       <div class="page-bar">
         <button class="back-btn" id="rulesBackBtn" type="button" aria-label="رجوع"><span class="bb-arrow" aria-hidden="true">→</span> رجوع</button>
@@ -19884,6 +20020,7 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
     }
 
     function onlineOnMessage(m){
+      if (m.t === "mm" && m.status === "rating"){ mmRatingToast(m); return; }   // V160: ranked rating change after the match
       if (m.t === "rooms"){
         if (roomsOpen){ setRoomsErr(""); renderRoomsList(m.rooms || []); }
       } else if (m.t === "chat"){
@@ -20160,6 +20297,133 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
         onlineConnect({ t: "create", name: name, size: cfg.size, listed: cfg.listed, theme: cfg.theme, turnTime: cfg.turnTime, target: cfg.target, avatar: myAvatar, authToken: acctAuthToken(), photoUrl: acctPhotoUrl() });
       });
     });
+    /* ================= V160 — البحث عن خصم (matchmaking) =================
+       Its own short-lived socket to the game server ({t:"mm"} messages). When both players accept, the server
+       answers «go» with a room code + a one-time ticket, and the NORMAL join flow takes over (lobby -> the match
+       starts by itself). Ranked needs a signed-in account; the server reads and changes the rating. */
+    var mm = { ws: null, mode: "quick", state: "idle", t0: 0, timer: null, countTimer: null, matchId: null, rankedOn: null, me: null };
+    function mmShow(part){ ["mmPick","mmSearch","mmFound"].forEach(function(id){ $(id).hidden = (id !== part); }); }
+    function mmMsg(t){ var e = $("mmMsg"); if (e) e.textContent = t || ""; }
+    function mmIsAccount(){ return !!(typeof acctSession !== "undefined" && acctSession && acctSession.uid && !acctSession.guest); }
+    function mmDivText(d){ return d ? (d.name + (d.tier ? " " + d.tier : "")) : ""; }
+    function mmPlayerHTML(p, mine){
+      var av = p && p.photoUrl ? "<img alt='' src='" + String(p.photoUrl).replace(/'/g, "") + "'>" : (p && p.avatar ? avatarSVG(validAvatar(String(p.avatar))) : "<span class='mm-av-q'>؟</span>");
+      var name = (p && p.name ? String(p.name) : "لاعب").replace(/[<>&]/g, "");
+      return "<div class='mm-av'>" + av + "</div><b>" + name + "</b>" + (p && p.division ? "<span class='mm-div'>" + mmDivText(p.division) + " • " + p.rating + "</span>" : (mine ? "<span class='mm-div'>انت</span>" : "<span class='mm-div'>خصمك</span>"));
+    }
+    function mmSetMode(mode){
+      mm.mode = mode;
+      document.querySelectorAll("#mmPick .mm-mode").forEach(function(b){ var on = b.getAttribute("data-mm") === mode; b.classList.toggle("selected", on); b.setAttribute("aria-checked", on ? "true" : "false"); });
+      mmMsg("");
+      if (mode === "ranked" && !mmIsAccount()) mmMsg("المصنّف للحسابات المسجلة بس — سجّل دخولك الأول من «حسابي».");
+      if (mode === "ranked" && mm.rankedOn === false) mmMsg("المصنّف هيفتح قريب — جرّب السريع دلوقتي.");
+    }
+    function mmSocket(onOpen){
+      if (mm.ws && mm.ws.readyState <= 1){ if (mm.ws.readyState === 1) onOpen(); else mm.ws.addEventListener("open", onOpen, { once: true }); return; }
+      var w; try { w = new WebSocket(ONLINE_SERVER); } catch (e) { mmMsg("مفيش اتصال — جرّب تاني"); return; }
+      mm.ws = w;
+      w.onopen = function(){ onOpen(); };
+      w.onmessage = function(ev){ var m; try { m = JSON.parse(ev.data); } catch (e) { return; } if (m && m.t === "mm" && mm.ws === w) mmOnMessage(m); };
+      w.onclose = function(){ if (mm.ws !== w) return; mm.ws = null; if (mm.state === "searching" || mm.state === "found"){ mmStopTimers(); mm.state = "idle"; mmShow("mmPick"); mmMsg("الاتصال اتقطع — دوس «ابدأ البحث» تاني."); } };
+      w.onerror = function(){};
+    }
+    function mmSend(o){ if (mm.ws && mm.ws.readyState === 1){ mm.ws.send(JSON.stringify(Object.assign({ t: "mm" }, o))); return true; } return false; }
+    function mmStopTimers(){ clearInterval(mm.timer); mm.timer = null; clearInterval(mm.countTimer); mm.countTimer = null; }
+    function mmClose(){ mmStopTimers(); var w = mm.ws; mm.ws = null; mm.state = "idle"; if (w){ try { if (w.readyState === 1) w.send(JSON.stringify({ t: "mm", op: "cancel" })); w.close(); } catch (e) {} } }
+    function mmTick(){ var s = Math.floor((Date.now() - mm.t0) / 1000); $("mmTimer").textContent = (s < 600 ? "0" : "") + Math.floor(s / 60) + ":" + (s % 60 < 10 ? "0" : "") + (s % 60); }
+    function mmOpen(){
+      ensureAudio(); playCardSound();
+      $("mmPage").classList.add("show"); mmShow("mmPick"); mmSetMode(mm.mode); mmMsg("");
+      $("mmRankLine").hidden = true;
+      if (mmIsAccount()){
+        acctEnsureFreshToken().then(function(){ mmSocket(function(){ mmSend({ op: "me", authToken: acctAuthToken() }); }); });
+      } else mmSocket(function(){ mmSend({ op: "me" }); });
+    }
+    function mmStart(){
+      if (mm.state === "searching" || mm.state === "found") return;
+      var name = getOnlineName();
+      if (!name && typeof acctProfile !== "undefined" && acctProfile && acctProfile.display_name){ var inp = $("onlineName"); if (inp) inp.value = acctProfile.display_name; name = getOnlineName(); }
+      if (!name){ mmMsg("اكتب اسمك الأول من «تغيير الصورة» في شاشة العب أونلاين."); return; }
+      if (mm.mode === "ranked" && !mmIsAccount()){ mmMsg("المصنّف للحسابات المسجلة بس — سجّل دخولك الأول من «حسابي»."); return; }
+      if (mm.mode === "ranked" && mm.rankedOn === false){ mmMsg("المصنّف هيفتح قريب — جرّب السريع دلوقتي."); return; }
+      $("mmStartBtn").disabled = true; mmMsg("");
+      acctEnsureFreshToken().then(function(){
+        mmSocket(function(){
+          $("mmStartBtn").disabled = false;
+          var ok = mmSend({ op: "join", mode: mm.mode, name: name, avatar: myAvatar, authToken: acctAuthToken(), photoUrl: acctPhotoUrl() });
+          if (!ok){ mmMsg("مفيش اتصال — جرّب تاني"); return; }
+          mm.state = "searching"; mm.t0 = Date.now(); mmShow("mmSearch"); $("mmBotOffer").hidden = true; $("mmHint").textContent = ""; $("mmSearchTitle").textContent = mm.mode === "ranked" ? "بندوّر على خصم في مستواك…" : "بندوّر على خصم…";
+          mmStopTimers(); mmTick(); mm.timer = setInterval(mmTick, 1000);
+        });
+      });
+    }
+    function mmOnMessage(m){
+      switch (m.status){
+        case "me":
+          mm.rankedOn = !!m.ranked;
+          $("mmRankedSub").textContent = m.ranked ? "1 ضد 1 • بيغيّر تصنيفك" : "قريبًا";
+          if (m.ranked && m.rating != null){ $("mmRankLine").hidden = false; $("mmRankLine").textContent = "تصنيفك: " + m.rating + " • " + mmDivText(m.division); }
+          if (mm.mode === "ranked") mmSetMode("ranked");
+          break;
+        case "queued":
+          if (m.waitHint) $("mmHint").textContent = "متوسط الانتظار دلوقتي: حوالي " + m.waitHint + " ثانية";
+          if (m.rating != null){ $("mmRankLine").hidden = false; $("mmRankLine").textContent = "تصنيفك: " + m.rating + " • " + mmDivText(m.division); }
+          break;
+        case "offer-bot": $("mmBotOffer").hidden = false; break;
+        case "requeued":
+          mmStopTimers(); mm.state = "searching"; mmShow("mmSearch"); mm.timer = setInterval(mmTick, 1000); mmTick();
+          mmMsg(m.reason === "opponent-timeout" ? "الخصم ما ردّش — بنكمّل البحث." : "الخصم مش جاهز — بنكمّل البحث.");
+          break;
+        case "found":
+          mmStopTimers(); mm.state = "found"; mm.matchId = m.matchId; mmShow("mmFound"); mmMsg("");
+          $("mmMe").innerHTML = mmPlayerHTML(m.me, true); $("mmOpp").innerHTML = mmPlayerHTML(m.opponent, false);
+          $("mmAcceptBtn").disabled = false; $("mmAcceptBtn").textContent = "جاهز"; $("mmDeclineBtn").disabled = false;
+          try { playCardSound(); if (navigator.vibrate) navigator.vibrate(120); } catch (e) {}
+          var end = Date.now() + (m.expiresInMs || 10000);
+          var paint = function(){ var left = Math.max(0, Math.ceil((end - Date.now()) / 1000)); $("mmCount").textContent = left; };
+          paint(); mm.countTimer = setInterval(paint, 250);
+          break;
+        case "accepted": $("mmAcceptBtn").disabled = true; $("mmAcceptBtn").textContent = "مستني الخصم…"; break;
+        case "opponent-ready": mmMsg("الخصم جاهز ✓"); break;
+        case "expired": mmStopTimers(); mm.state = "idle"; mmShow("mmPick"); mmMsg("الوقت خلص قبل ما تدوس «جاهز» — ابدأ البحث تاني لما تكون جاهز."); break;
+        case "cancelled": mmStopTimers(); mm.state = "idle"; mmShow("mmPick"); if (m.reason === "other-device") mmMsg("بدأت تدوّر من جهاز أو تاب تاني."); break;
+        case "go":
+          mmStopTimers(); mm.state = "joining";
+          var name = getOnlineName() || (acctProfile && acctProfile.display_name) || "لاعب";
+          var w = mm.ws; mm.ws = null; try { if (w) w.close(); } catch (e) {}
+          $("mmPage").classList.remove("show"); mm.state = "idle";
+          $("startMenu").classList.add("show"); showOnlineSetup();
+          setOnlineErr(""); setOnlineStatus("بندخلك الماتش…"); onlinePhase = "connecting";
+          acctEnsureFreshToken().then(function(){
+            onlineConnect({ t: "join", code: m.code, name: name, avatar: myAvatar, authToken: acctAuthToken(), photoUrl: acctPhotoUrl(), mmTicket: m.ticket });
+          });
+          break;
+        case "error":
+          mmStopTimers(); mm.state = "idle"; mmShow("mmPick"); $("mmStartBtn").disabled = false;
+          mmMsg(m.error || "حصلت مشكلة — جرّب تاني"); if (m.code === "ranked-off"){ mm.rankedOn = false; $("mmRankedSub").textContent = "قريبًا"; }
+          break;
+      }
+    }
+    function mmRatingToast(m){
+      var sign = m.delta > 0 ? "+" : "";
+      var txt = m.rated ? ("التصنيف: " + m.after + " (" + sign + m.delta + ") • " + mmDivText(m.division)) : "الماتش ده مش متحسوب في التصنيف (نفس الخصم أكتر من 3 مرات النهارده)";
+      try { showAwardToast(txt); } catch (e) {}
+      var mp = $("matchPanel"); if (mp){ var line = $("mmRatingLine"); if (!line){ line = document.createElement("div"); line.id = "mmRatingLine"; line.className = "mm-rating-line"; var host = mp.querySelector(".mp-body") || mp; host.insertBefore(line, host.firstChild); } line.textContent = txt; line.classList.toggle("up", m.delta > 0); line.classList.toggle("down", m.delta < 0); }
+    }
+    $("hubGoMatch").addEventListener("click", mmOpen);
+    $("mmBackBtn").addEventListener("click", function(){ ensureAudio(); playCardSound(); mmClose(); $("mmPage").classList.remove("show"); });
+    document.querySelectorAll("#mmPick .mm-mode").forEach(function(b){ b.addEventListener("click", function(){ ensureAudio(); playCardSound(); mmSetMode(b.getAttribute("data-mm")); }); });
+    $("mmStartBtn").addEventListener("click", function(){ ensureAudio(); playCardSound(); mmStart(); });
+    $("mmCancelBtn").addEventListener("click", function(){ ensureAudio(); playCardSound(); mmSend({ op: "cancel" }); mmStopTimers(); mm.state = "idle"; mmShow("mmPick"); mmMsg("لغيت البحث."); });
+    $("mmKeepBtn").addEventListener("click", function(){ $("mmBotOffer").hidden = true; });
+    $("mmBotBtn").addEventListener("click", function(){
+      mmClose(); $("mmPage").classList.remove("show");
+      var c2 = document.querySelector('#startSetup .count-choice[data-count="2"]'); if (c2) c2.click();
+      showStartSetup(); var go = $("startBtn"); if (go) go.click();
+    });
+    $("mmAcceptBtn").addEventListener("click", function(){ ensureAudio(); playCardSound(); if (!mm.matchId) return; if (!mmSend({ op: "accept", matchId: mm.matchId })) mmMsg("مفيش اتصال"); else $("mmAcceptBtn").disabled = true; });
+    $("mmDeclineBtn").addEventListener("click", function(){ ensureAudio(); playCardSound(); mmSend({ op: "decline", matchId: mm.matchId }); $("mmDeclineBtn").disabled = true; });
+
     /* Join a room by its 4-char code — the one flow used by the join
        form, the open-rooms list and a friend invite's «انضم». Falls back
        to my profile's display name when the online name box is empty
@@ -27555,7 +27819,7 @@ html[data-skin="a23"] #startSetup .mini-table .dot.me{background:#7fe3ff;box-sha
        path NEVER reloads the page (see the download-button handler):
        a failure shows the progress screen's error state with a retry
        button instead of silently restarting the app. */
-    var APP_VERSION = 159;
+    var APP_VERSION = 160;
     /* Every user-visible «current version» text is derived from
        APP_VERSION here (not hard-coded in the markup), so bumping the
        number above can never leave a stale version behind again: the
@@ -31247,9 +31511,9 @@ window.addEventListener("load", function(){
   }, 2600);
 });
 </script>
-<link rel="stylesheet" href="khx/src/khx.css?rev=159r2c">
-<script src="khx/src/khx.js?rev=159r2c"></script>
-<script src="khx/catalog.js?rev=159r2c"></script>
-<script src="khx-adapter.js?rev=159r2c"></script>
+<link rel="stylesheet" href="khx/src/khx.css?rev=160s">
+<script src="khx/src/khx.js?rev=160s"></script>
+<script src="khx/catalog.js?rev=160s"></script>
+<script src="khx-adapter.js?rev=160s"></script>
 </body>
 </html>
